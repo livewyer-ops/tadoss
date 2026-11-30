@@ -2,6 +2,7 @@ package controller
 
 import (
 	"context"
+	"maps"
 
 	operatorstatus "github.com/livewyer-ops/tadoss/operator/internal/status"
 
@@ -102,7 +103,10 @@ func databaseCluster(t *tadossv1.Tadoss) *cnpgv1.Cluster {
 				corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("100m"), corev1.ResourceMemory: resource.MustParse("128Mi")},
 				corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("1"), corev1.ResourceMemory: resource.MustParse("1Gi")}),
 			EnableSuperuserAccess: ptr.To(false),
-			PostgresConfiguration: *t.Spec.Backends.DB.CNPG.Postgresql.DeepCopy(),
+			PostgresConfiguration: cnpgv1.PostgresConfiguration{
+				Parameters:  maps.Clone(t.Spec.Backends.DB.CNPG.Postgresql.Parameters),
+				Synchronous: t.Spec.Backends.DB.CNPG.Postgresql.Synchronous.DeepCopy(),
+			},
 		},
 	}
 	config := t.Spec.Backends.DB.CNPG

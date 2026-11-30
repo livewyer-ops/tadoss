@@ -43,9 +43,16 @@ type DatabaseSpec struct {
 	Resources  corev1.ResourceRequirements   `json:"resources,omitempty"`
 	Backup     BackupSpec                    `json:"backup,omitempty"`
 	Restore    RestoreSpec                   `json:"restore,omitempty"`
-	Postgresql cnpgv1.PostgresConfiguration  `json:"postgresql,omitempty"`
+	Postgresql PostgresqlSpec                `json:"postgresql,omitempty"`
 	Affinity   *cnpgv1.AffinityConfiguration `json:"affinity,omitempty"`
 	Pooler     PoolerSpec                    `json:"pooler,omitempty"`
+}
+
+// PostgresqlSpec exposes server parameters and synchronous replication only.
+// The operator keeps ownership of client authentication and preloaded libraries.
+type PostgresqlSpec struct {
+	Parameters  map[string]string                       `json:"parameters,omitempty"`
+	Synchronous *cnpgv1.SynchronousReplicaConfiguration `json:"synchronous,omitempty"`
 }
 
 // PoolerSpec bounds API server connections across a CNPG transaction pool.
