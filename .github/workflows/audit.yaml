@@ -18,3 +18,24 @@ jobs:
         with:
           name: dependency-audit
           path: reports/osv.sarif
+  images:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: tadoss-api
+            context: .
+          - image: tadoss-operator
+            context: operator
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Same gate as the release candidate job, run weekly so base-image CVEs surface before a tag.
+      - run: docker build -t "${{ matrix.image }}:audit" "${{ matrix.context }}"
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ matrix.image }}:audit
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '1'
