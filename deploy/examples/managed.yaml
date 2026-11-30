@@ -5,7 +5,7 @@ metadata:
   name: archive
   namespace: tads
 spec:
-  version: 0.1.0-rc2
+  version: 0.1.0-rc3
   profile: multi-server
   deletionProtection: true
   deletionPolicy: Retain
