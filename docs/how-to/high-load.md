@@ -2,7 +2,7 @@
 
 The multi-server reference uses a stateless API, a synchronous CNPG primary with two standbys, and two transaction-mode PgBouncer pods. It is a starting configuration to measure on your hardware. Capacity and latency limits have not been established on dedicated nodes.
 
-These changes require runtime and operator images built from this source revision. Published RC2 images predate them. `task kind:up` builds both images automatically. For a dedicated cluster, build and publish your candidate images, record their digests, and set the operator image and `spec.api.image` to those digests before applying the environment.
+The multi-server reference requires 0.1.0-rc3 or later runtime and operator images. `task kind:up` builds both images from source. To qualify unreleased changes on a dedicated cluster, build and publish your candidate images, record their digests, and set the operator image and `spec.api.image` to those digests before applying the environment.
 
 ## Reference settings
 

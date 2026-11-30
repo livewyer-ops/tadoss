@@ -1,13 +1,19 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-rc3
 
-Upgrading a `multi-server` instance changes its database. Unless the instance sets `backends.db.cnpg.affinity` and `backends.db.cnpg.postgresql.synchronous` itself, the operator now requires its three PostgreSQL instances on separate nodes and enables synchronous replication with `dataDurability: required`. With fewer than three schedulable nodes, the database rollout stalls with pending pods and writes pause until a standby is available. Check node capacity before upgrading. To upgrade on fewer nodes, set `affinity.podAntiAffinityType: preferred`, and set `synchronous` with `dataDurability: preferred` so writes continue without a standby.
+Upgrades from RC2 retain the `0001_baseline` database and existing data. Upgrading a `multi-server` instance changes its database. Unless the instance sets `backends.db.cnpg.affinity` and `backends.db.cnpg.postgresql.synchronous` itself, the operator now requires its three PostgreSQL instances on separate nodes and enables synchronous replication with `dataDurability: required`. With fewer than three schedulable nodes, the database rollout stalls with pending pods and writes pause until a standby is available. Check node capacity before upgrading. To upgrade on fewer nodes, set `affinity.podAntiAffinityType: preferred`, and set `synchronous` with `dataDurability: preferred` so writes continue without a standby.
 
 - Add the multi-server reference: API autoscaling, a managed CNPG transaction Pooler with a checked connection budget, synchronous replication and separate-node database placement.
 - Add optional Prometheus integration (PodMonitors, alerts and a metrics-only scrape credential) and a reference monitoring stack with a Grafana dashboard.
 - Add `backends.db.cnpg.postgresql` for PostgreSQL server parameters and synchronous replication. Client authentication and preloaded libraries remain operator-managed.
 - Add disposable cluster qualification with k6 workloads, replica scaling comparisons and acknowledged-write failure scenarios.
+- Bound in-flight API requests with `TADOSS_MAX_INFLIGHT_REQUESTS` (default 100) and the total request body read with `TADOSS_BODY_READ_TIMEOUT` (default 10 seconds). Excess requests receive 503 with `Retry-After`; slow bodies receive 408.
+- Write event batches with one bulk upsert when the track allows overlaps and event IDs are distinct, keeping per-event results and notifications.
+- Apply the statement timeout in every application transaction, so it holds through transaction pooling. Add `TADOSS_DATABASE_HOST` to route through a pooler while keeping URI credentials and verified TLS.
+- Isolate readiness and metrics from request load, add a `/metrics`-only bearer credential (`TADOSS_METRICS_TOKEN`), and report admission, connection pool and event loop metrics.
+- Add an isolated HTTP benchmark (`task test:performance`) and a manual AMD64/ARM64 performance workflow.
+- Upgrade OpenTelemetry to fix GHSA-mf5v-w3w3-f6cg (runtime) and GO-2026-6974 (operator).
 
 ## 0.1.0-rc2
 
