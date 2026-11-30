@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+Upgrading a `multi-server` instance changes its database. Unless the instance sets `backends.db.cnpg.affinity` and `backends.db.cnpg.postgresql.synchronous` itself, the operator now requires its three PostgreSQL instances on separate nodes and enables synchronous replication with `dataDurability: required`. With fewer than three schedulable nodes, the database rollout stalls with pending pods and writes pause until a standby is available. Check node capacity before upgrading. To upgrade on fewer nodes, set `affinity.podAntiAffinityType: preferred`, and set `synchronous` with `dataDurability: preferred` so writes continue without a standby.
+
+- Add the multi-server reference: API autoscaling, a managed CNPG transaction Pooler with a checked connection budget, synchronous replication and separate-node database placement.
+- Add optional Prometheus integration (PodMonitors, alerts and a metrics-only scrape credential) and a reference monitoring stack with a Grafana dashboard.
+- Add `backends.db.cnpg.postgresql` for PostgreSQL server parameters and synchronous replication. Client authentication and preloaded libraries remain operator-managed.
+- Add disposable cluster qualification with k6 workloads, replica scaling comparisons and acknowledged-write failure scenarios.
+
 ## 0.1.0-rc2
 
 Upgrades from RC1 retain the `0001_baseline` database and existing data.
