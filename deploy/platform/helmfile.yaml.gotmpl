@@ -47,10 +47,14 @@ releases:
       - {{ toYaml $v.platform.metricsServer.values | nindent 8 }}
 {{- end }}
 {{- if $v.platform.monitoring.enabled }}
+  - name: tadoss-grafana-admin
+    namespace: monitoring
+    chart: ../charts/tadoss-grafana-admin
   - name: tadoss-monitoring
     namespace: monitoring
     chart: prometheus-community/kube-prometheus-stack
     version: 83.4.0
+    needs: [monitoring/tadoss-grafana-admin]
     values:
       - monitoring-values.yaml
       - {{ toYaml $v.platform.monitoring.values | nindent 8 }}

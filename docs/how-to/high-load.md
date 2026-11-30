@@ -29,7 +29,7 @@ Required synchronous replication can pause writes when no required standby is av
 
 ## Fresh and shared platforms
 
-Copy `deploy/environments/multi-server` and configure its domain, TLS, storage and candidate images. Its platform values select pinned CNPG 1.30.1, Metrics Server, and kube-prometheus-stack. Metrics Server provides CPU samples to the HPA independently of Prometheus. The reference monitoring stack includes Prometheus Operator, Prometheus, Grafana and Alertmanager. Configure persistent storage and Alertmanager receivers before using it for operations.
+Copy `deploy/environments/multi-server` and configure its domain, TLS, storage and candidate images. Its platform values select pinned CNPG 1.30.1, Metrics Server, and kube-prometheus-stack. Metrics Server provides CPU samples to the HPA independently of Prometheus. The reference monitoring stack includes Prometheus Operator, Prometheus, Grafana and Alertmanager. Configure persistent storage and Alertmanager receivers before using it for operations. The Grafana admin password is generated once and kept in the `tadoss-monitoring-grafana-admin` Secret in the `monitoring` namespace.
 
 When TAMOSS or the platform team already supplies a prerequisite, omit its release from Helmfile by setting the corresponding `platform.*.enabled: false` in the copied `platform-values.yaml`:
 

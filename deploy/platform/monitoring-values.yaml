@@ -1,5 +1,7 @@
 grafana:
   defaultDashboardsTimezone: utc
+  admin:
+    existingSecret: tadoss-monitoring-grafana-admin
   sidecar:
     dashboards:
       searchNamespace: ALL
