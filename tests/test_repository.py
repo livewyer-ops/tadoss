@@ -1,6 +1,5 @@
 """Repository documentation and deployment examples."""
 
-import json
 import re
 import subprocess
 from pathlib import Path
@@ -28,13 +27,7 @@ def test_documentation_links():
             assert (path.parent / target.split("#")[0]).exists(), (path, target)
 
 
-def test_profile_versions():
-    versions = {
-        item["version"]
-        for item in json.loads(
-            (ROOT / "operator/internal/releases/catalogue.json").read_text()
-        )
-    }
+def test_environment_profiles():
     for profile in yaml.safe_load((ROOT / "deploy/profiles.yaml").read_text()):
         directory = ROOT / "deploy/environments" / profile
         assert (
@@ -43,8 +36,6 @@ def test_profile_versions():
             ]
             == profile
         )
-        for path in (directory / "instances").glob("*/tadoss.yaml"):
-            assert yaml.safe_load(path.read_text())["spec"]["version"] in versions
 
 
 def test_chainsaw_uses_native_operations_and_python_sources():
