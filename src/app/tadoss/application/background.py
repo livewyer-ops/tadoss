@@ -199,16 +199,15 @@ def delete_batch(db: store.Database, track: Document, records: list[Document]) -
     )
     track["events_updated"] = now()
     store.save(db, "tracks", track)
-    publish(
-        db,
-        "tracks/events_deleted",
-        track,
-        {
-            "track_id": track["id"],
-            "track_event_ids": ",".join(identifiers),
-            "timerange": coverage(records),
-        },
-    )
+    event = {"track_id": track["id"], "track_event_ids": ",".join(identifiers)}
+    span = coverage(records)
+    # TADS only allows the timerange when no event wholly inside it remains.
+    if not db.execute(
+        "SELECT 1 FROM events WHERE track_id=%s AND timerange <@ %s LIMIT 1",
+        (track["id"], store.range_columns(time_range(span))[0]),
+    ).fetchone():
+        event["timerange"] = span
+    publish(db, "tracks/events_deleted", track, event)
 
 
 def request_delete(
@@ -261,9 +260,10 @@ def request_delete(
         "created": timestamp,
         "updated": timestamp,
         "created_by": identity.subject,
-        "timerange_to_delete": timerange,
-        "timerange_remaining": timerange,
     }
+    # An ids filter leaves other events in the timerange, which TADS forbids.
+    if "ids" not in options:
+        request["timerange_to_delete"] = request["timerange_remaining"] = timerange
     payload = {
         "request": request,
         "options": {k: str(v) if k == "timerange" else v for k, v in options.items()},
@@ -336,7 +336,7 @@ def process_delete(pool: store.Pool, job: Job, settings: Settings) -> None:
             if payload["request"]["delete_track"]:
                 store.delete(db, "tracks", track_id)
                 publish(db, "tracks/deleted", track, {"track_id": track_id})
-        else:
+        elif "timerange_to_delete" in payload["request"]:
             where, params = deletion_where(
                 track_id, payload["options"], payload["cutoff"]
             )

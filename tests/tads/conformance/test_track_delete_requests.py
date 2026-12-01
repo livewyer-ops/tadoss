@@ -156,3 +156,33 @@ def test_deletion_get_and_head_report_order(api, reverse):
     for response in (get, head):
         assert response.headers["X-Paging-Reverse-Order"] == reverse
         assert response.headers["X-Paging-Count"] == "0"
+
+
+@pytest.mark.parametrize(
+    ("params", "expected"),
+    [({"ids": None}, None), ({"timerange": "[0:0_2:0)"}, "[0:0_2:0)"), ({}, "_")],
+)
+def test_timerange_to_delete_only_when_every_contained_event_is_deleted(
+    api, params, expected
+) -> None:
+    api.app.state.settings = replace(api.app.state.settings, delete_batch_size=1)
+    identifiers = [str(uuid4()) for _ in range(3)]
+    api.send(
+        "POST",
+        api.events,
+        [
+            test_api.event(f"[{n}:0_{n + 1}:0)", id=value)
+            for n, value in enumerate(identifiers)
+        ],
+    )
+    if "ids" in params:
+        params = {"ids": f"{identifiers[0]},{identifiers[2]}"}
+    response = api.send("DELETE", api.events, params=params, status=202)
+    created = response.json()
+    validate(created, contract_schema("track-delete-request"))
+    worker.run_once(api.app.state.pool, api.app.state.settings)
+    progress = api.send("GET", response.headers["Location"]).json()
+    for request in (created, progress):
+        assert request.get("timerange_to_delete") == expected
+        if expected is None:
+            assert "timerange_remaining" not in request
