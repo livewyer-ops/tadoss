@@ -276,3 +276,41 @@ def test_notification_selection_preserves_optional_filters_and_revisions(
         assert payload["revision"] == 7
         assert payload["body"]["event_type"] == collection + "/updated"
         assert "api_key_value" not in payload
+
+
+@pytest.mark.parametrize(
+    ("params", "expected"),
+    [
+        # The span [0:0_10:0) still wholly contains the [1:0_2:0) event.
+        ({"ids": "first,third"}, None),
+        ({"timerange": "[0:0_10:0)"}, "[0:0_10:0)"),
+        ({"timerange": "[1:0_6:0)"}, "[1:0_6:0)"),
+    ],
+)
+def test_events_deleted_timerange_only_covers_complete_deletions(
+    api, params, expected
+) -> None:
+    api.register(events=["tracks/events_deleted"])
+    identifiers = {name: str(uuid4()) for name in ("first", "second", "third")}
+    api.send(
+        "POST",
+        api.events,
+        [
+            test_api.event("[0:0_10:0)", id=identifiers["first"]),
+            test_api.event("[1:0_2:0)", id=identifiers["second"]),
+            test_api.event("[5:0_6:0)", id=identifiers["third"]),
+        ],
+    )
+    if "ids" in params:
+        params = {"ids": ",".join(identifiers[n] for n in params["ids"].split(","))}
+    api.send("DELETE", api.events, params=params, status=204)
+    received = []
+
+    def receive(_url, body, _header, _secret, _settings):
+        received.append(body["event"])
+        return 204
+
+    while worker.run_once(api.app.state.pool, api.app.state.settings, receive):
+        pass
+    assert len(received) == 1
+    assert received[0].get("timerange") == expected

@@ -348,3 +348,15 @@ def test_collection_cursor_survives_anchor_deletion(api) -> None:
         params={"limit": 1, "page": first.headers["X-Paging-NextKey"]},
     )
     assert second.json()[0]["id"] == str(UUID("00000000-0000-4000-8000-000000000002"))
+
+
+def test_track_timerange_is_managed_internally(api) -> None:
+    api.send("POST", api.events, event("[0:0_1:0)"))
+    track = api.send("GET", f"/tracks/{TRACK_ID}").json()
+    api.send(
+        "PUT", f"/tracks/{TRACK_ID}", {**track, "timerange": "[5:0_9:0)"}, status=204
+    )
+    stored = api.send(
+        "GET", f"/tracks/{TRACK_ID}", params={"include_timerange": "true"}
+    ).json()
+    assert stored["timerange"] == "[0:0_1:0)"
