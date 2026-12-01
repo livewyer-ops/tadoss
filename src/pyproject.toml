@@ -85,4 +85,10 @@ strict = [
 ]
 
 [tool.pytest.ini_options]
-markers = ["tadoss_security: TADOSS authentication or security policy"]
+markers = [
+    "tads_conformance: TADS API, ADR, or AppNote conformance requirement",
+    "tads_contract: BBC document, registered route and HTTP response contract checks",
+    "tads_semantics: Executable TADS behaviour and capability requirement",
+    "tadoss_extension: TADOSS compatibility or operational extension outside core TADS conformance",
+    "tadoss_security: TADOSS authentication, authorisation, or hardening policy",
+]

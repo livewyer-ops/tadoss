@@ -1,7 +1,6 @@
 import json
 import os
 from unittest.mock import patch
-from urllib.parse import quote
 from uuid import UUID, uuid4
 
 import psycopg
@@ -16,55 +15,8 @@ from tadoss.domain.validation import (
 )
 from tadoss.settings import env_flag
 
-from tests.support.api import ENTITY, SCHEMA_ID, TRACK_ID, create_app, event
+from tests.support.api import TRACK_ID, create_app, event
 from tests.support.contract import REGISTERED_PATHS
-
-
-def test_lifecycle_filters_and_persistence(api) -> None:
-    validate(api.send("GET", "/service").json(), contract_schema("service"))
-    created = api.send("GET", f"/tracks/{TRACK_ID}").json()
-    api.send("POST", api.events, event())
-    after_events = api.send("GET", f"/tracks/{TRACK_ID}").json()
-    assert created["metadata_version"] == after_events["metadata_version"]
-    assert created["events_updated"] != after_events["events_updated"]
-    api.send("PUT", f"/tracks/{TRACK_ID}/tags/language", ["en", "fr"], status=204)
-    api.send("PUT", f"/tracks/{TRACK_ID}/label", "Transcript", status=204)
-    params = {
-        "timeline_reference.entity_id": quote(ENTITY, safe=""),
-        "tag.language": "fr",
-        "tag_exists.language": "true",
-        "label": "Transcript",
-    }
-    assert len(api.send("GET", "/tracks", params=params).json()) == 1
-    assert api.send("GET", "/tracks", params={"tag.language": "f"}).json() == []
-    assert (
-        api.send("GET", "/tracks", params={"tag_exists.language": "false"}).json() == []
-    )
-    changed = api.send(
-        "GET", f"/tracks/{TRACK_ID}", params={"include_timerange": "true"}
-    ).json()
-    assert changed["timerange"] == "[0:0_1:0)"
-    assert created["metadata_version"] != changed["metadata_version"]
-    api.send("PUT", f"/tracks/{TRACK_ID}", changed, status=204)
-    assert (
-        api.send("GET", f"/tracks/{TRACK_ID}").json()["metadata_version"]
-        == changed["metadata_version"]
-    )
-    with TestClient(create_app(api.database, token="test-secret")) as restarted:
-        assert (
-            len(
-                restarted.get(
-                    api.events,
-                    headers={"Authorization": "Basic dGFkb3NzOnRlc3Qtc2VjcmV0"},
-                ).json()
-            )
-            == 1
-        )
-    api.send("DELETE", f"/schemas/{SCHEMA_ID}", status=400)
-    api.send("PUT", f"/schemas/{SCHEMA_ID}", {**api.schema, "schema": {}}, status=403)
-    api.send("DELETE", f"/tracks/{TRACK_ID}", status=204)
-    api.send("GET", api.events, status=404)
-    api.send("DELETE", f"/schemas/{SCHEMA_ID}", status=204)
 
 
 def test_database_errors_hide_messages_and_classify_transient_failures(
@@ -228,20 +180,6 @@ def test_docs_can_be_disabled(api) -> None:
         assert client.get("/docs").status_code == 200
 
 
-def test_collection_cursor_survives_anchor_deletion(api) -> None:
-    for value in (1, 2, 3):
-        sid = str(UUID(f"00000000-0000-4000-8000-{value:012d}"))
-        api.send("PUT", f"/schemas/{sid}", {"id": sid, "schema": {}}, status=201)
-    first = api.send("GET", "/schemas", params={"limit": 1})
-    api.send("DELETE", "/schemas/" + first.json()[0]["id"], status=204)
-    second = api.send(
-        "GET",
-        "/schemas",
-        params={"limit": 1, "page": first.headers["X-Paging-NextKey"]},
-    )
-    assert second.json()[0]["id"] == str(UUID("00000000-0000-4000-8000-000000000002"))
-
-
 def test_env_flag() -> None:
     with patch.dict(os.environ):
         os.environ.pop("TADOSS_FLAG", None)
@@ -306,13 +244,3 @@ def test_commit_failure_rolls_back_mutation_and_notification(api) -> None:
     assert api.send("GET", f"/tracks/{TRACK_ID}").json() == before
     with psycopg.connect(api.database) as connection:
         assert connection.execute("SELECT count(*) FROM jobs").fetchone() == (0,)
-
-
-@pytest.mark.parametrize("reverse", ["true", "false"])
-def test_deletion_get_and_head_report_order(api, reverse):
-    get = api.send("GET", "/track-delete-requests", params={"reverse_order": reverse})
-    head = api.send("HEAD", "/track-delete-requests", params={"reverse_order": reverse})
-    assert head.content == b""
-    for response in (get, head):
-        assert response.headers["X-Paging-Reverse-Order"] == reverse
-        assert response.headers["X-Paging-Count"] == "0"

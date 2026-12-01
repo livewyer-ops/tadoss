@@ -1,20 +1,28 @@
 import base64
 from urllib.parse import quote
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import anyio
 import httpx
+import pytest
+from fastapi.testclient import TestClient
 from tadoss.api.http import resolve
 from tadoss.domain.validation import (
     SPEC,
+    contract_schema,
+    validate,
 )
 
 from tests.support.api import (
+    ENTITY,
     PAYLOAD_SCHEMA,
     SCHEMA_ID,
     TRACK_ID,
+    create_app,
     event,
 )
+
+pytestmark = [pytest.mark.tads_conformance, pytest.mark.tads_semantics]
 
 
 def test_read_only_applies_to_all_mutations(api, subtests) -> None:
@@ -184,6 +192,7 @@ def test_json_equality_distinguishes_booleans(api) -> None:
     assert before["metadata_version"] != after["metadata_version"]
 
 
+@pytest.mark.tadoss_extension
 def test_metadata_edits_only_scan_changed_constraints(api, monkeypatch) -> None:
     from tadoss.adapters import postgres as store
 
@@ -278,3 +287,64 @@ def test_collection_filters_preserve_scalar_array_and_or_membership(
     assert [row["id"] for row in api.send("GET", "/tracks", params=options).json()] == [
         identifier
     ]
+
+
+def test_lifecycle_filters_and_persistence(api) -> None:
+    validate(api.send("GET", "/service").json(), contract_schema("service"))
+    created = api.send("GET", f"/tracks/{TRACK_ID}").json()
+    api.send("POST", api.events, event())
+    after_events = api.send("GET", f"/tracks/{TRACK_ID}").json()
+    assert created["metadata_version"] == after_events["metadata_version"]
+    assert created["events_updated"] != after_events["events_updated"]
+    api.send("PUT", f"/tracks/{TRACK_ID}/tags/language", ["en", "fr"], status=204)
+    api.send("PUT", f"/tracks/{TRACK_ID}/label", "Transcript", status=204)
+    params = {
+        "timeline_reference.entity_id": quote(ENTITY, safe=""),
+        "tag.language": "fr",
+        "tag_exists.language": "true",
+        "label": "Transcript",
+    }
+    assert len(api.send("GET", "/tracks", params=params).json()) == 1
+    assert api.send("GET", "/tracks", params={"tag.language": "f"}).json() == []
+    assert (
+        api.send("GET", "/tracks", params={"tag_exists.language": "false"}).json() == []
+    )
+    changed = api.send(
+        "GET", f"/tracks/{TRACK_ID}", params={"include_timerange": "true"}
+    ).json()
+    assert changed["timerange"] == "[0:0_1:0)"
+    assert created["metadata_version"] != changed["metadata_version"]
+    api.send("PUT", f"/tracks/{TRACK_ID}", changed, status=204)
+    assert (
+        api.send("GET", f"/tracks/{TRACK_ID}").json()["metadata_version"]
+        == changed["metadata_version"]
+    )
+    with TestClient(create_app(api.database, token="test-secret")) as restarted:
+        assert (
+            len(
+                restarted.get(
+                    api.events,
+                    headers={"Authorization": "Basic dGFkb3NzOnRlc3Qtc2VjcmV0"},
+                ).json()
+            )
+            == 1
+        )
+    api.send("DELETE", f"/schemas/{SCHEMA_ID}", status=400)
+    api.send("PUT", f"/schemas/{SCHEMA_ID}", {**api.schema, "schema": {}}, status=403)
+    api.send("DELETE", f"/tracks/{TRACK_ID}", status=204)
+    api.send("GET", api.events, status=404)
+    api.send("DELETE", f"/schemas/{SCHEMA_ID}", status=204)
+
+
+def test_collection_cursor_survives_anchor_deletion(api) -> None:
+    for value in (1, 2, 3):
+        sid = str(UUID(f"00000000-0000-4000-8000-{value:012d}"))
+        api.send("PUT", f"/schemas/{sid}", {"id": sid, "schema": {}}, status=201)
+    first = api.send("GET", "/schemas", params={"limit": 1})
+    api.send("DELETE", "/schemas/" + first.json()[0]["id"], status=204)
+    second = api.send(
+        "GET",
+        "/schemas",
+        params={"limit": 1, "page": first.headers["X-Paging-NextKey"]},
+    )
+    assert second.json()[0]["id"] == str(UUID("00000000-0000-4000-8000-000000000002"))

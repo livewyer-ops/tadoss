@@ -8,6 +8,7 @@
 | `task test:tads:contract` | Pinned document, registered operations, response schemas and headers without PostgreSQL |
 | `task test:tads:semantics` | PostgreSQL record, event, webhook and deletion behaviour |
 | `task test:tads` | Both contract and semantic suites, with separate JUnit reports |
+| `task test:tads:inventory` | Markdown list of the TADS conformance files and collected tests |
 | `task operator:test` | Resource tests and real API-server envtest with the race detector and Go coverage |
 | `task test:manifests` | Every environment render, issuer chart lint, Chainsaw syntax and documentation checks |
 | `task kind:test PROFILE=... CLUSTER=... [SUITE=smoke]` | Real migration, verified HTTPS ingress, API, worker, strict diff and deployed behaviour; `SUITE=smoke` runs only smoke-tier Chainsaw tests |
@@ -15,11 +16,13 @@
 
 CI qualifies local-kind, single-server and multi-server, including single-server on a native ARM64 runner. Pull requests run the smoke-tier Chainsaw tests on each profile: instance lifecycle, plus the multi-server profile test on its cluster. Pushes to main, releases and pull requests labelled `ci/full-operator-e2e` run the full suite. Pull requests that change only Markdown or `docs/` skip Kind. Release qualification uses the built immutable image references. Chainsaw covers lifecycle, recovery, deletion/retention, namespace deletion, external databases and credential rotation. Each test creates its own resources.
 
-Security policy and infrastructure regressions remain in `task test:all`; authentication also runs in `task test:fast`. `task test:tads` writes `reports/tads-contract.xml` and `reports/tads-semantics.xml`, both retained by CI.
+Security policy and infrastructure regressions remain in `task test:all`; authentication also runs in `task test:fast`. `task test:tads` writes `reports/tads-contract.xml` and `reports/tads-semantics.xml`, and `task test:tads:inventory` writes `reports/tads-conformance-inventory.md`; CI retains all three.
+
+`tests/tads/conformance` holds the BBC conformance tests, grouped by specification area and laid out like the TAMOSS TAMS conformance suite. Markers select each suite: `tads_conformance` with `tads_contract` or `tads_semantics`. Tests in those files marked `tadoss_extension` (behaviour beyond the TADS specification) or `tadoss_security` (authentication and hardening policy) run in `task test:all` but stay out of the TADS reports.
 
 The pytest contract cases identify every published operation in JUnit output and compare it with the native FastAPI routes. Shared API fixtures validate responses and documented headers directly against the unmodified vendored BBC specification and its external schemas. HEAD responses must retain paging headers and contain no body. Semantic regression tests cover read-only state, JSON equality, invalid batch records, keyset pagination, range boundaries, JWT claims/scopes, webhook ownership/delivery, stale worker claims, deletion cutoffs and rollback when commit fails. These checks do not certify every possible input. Backup success must additionally be followed by the recovery exercise in the operations guide.
 
-`tests/api`, `tests/adapters` and `tests/workers` group the database-backed suites by behaviour. `tests/conftest.py` creates and removes an isolated PostgreSQL schema per test; set `TADOSS_TEST_DATABASE` to use another test server. For a focused run, use `uv run --project src --frozen pytest -c src/pyproject.toml -q tests/api/test_events.py`. `task test:all` writes JUnit to `reports/python.xml` and coverage to `reports/python-coverage.xml`, and prints a per-module coverage report.
+`tests/tads/conformance`, `tests/api`, `tests/adapters` and `tests/workers` group the database-backed suites by behaviour. `tests/conftest.py` creates and removes an isolated PostgreSQL schema per test; set `TADOSS_TEST_DATABASE` to use another test server. For a focused run, use `uv run --project src --frozen pytest -c src/pyproject.toml -q tests/tads/conformance/test_track_events.py`. `task test:all` writes JUnit to `reports/python.xml` and coverage to `reports/python-coverage.xml`, and prints a per-module coverage report.
 
 `task operator:test` writes the native Go coverage profile to `reports/go-coverage.out` and a function summary to `reports/go-coverage.txt`. Open it with `go tool cover -html=../reports/go-coverage.out` from `operator`. CI retains Python and Go reports in the `test-reports` artifact.
 

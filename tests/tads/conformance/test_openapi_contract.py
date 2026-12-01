@@ -17,7 +17,9 @@ from tadoss.settings import Settings
 from tests.support.contract import REGISTERED_PATHS, validate_response
 from tests.test_vendor_spec import load_vendor_spec
 
-ROOT = Path(__file__).resolve().parents[1]
+pytestmark = [pytest.mark.tads_conformance, pytest.mark.tads_contract]
+
+ROOT = Path(__file__).resolve().parents[3]
 
 
 @pytest.fixture(scope="module")
