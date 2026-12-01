@@ -13,3 +13,5 @@ diagnosis for operator-led TADOSS deployments.
   and qualification runs.
 - [Troubleshooting](troubleshooting.md) - conditions, saturation, and support
   bundles.
+- [Upgrades](upgrades.md) - upgrade sequence, backups, and recovery from a
+  failed upgrade.

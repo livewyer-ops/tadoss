@@ -15,11 +15,7 @@ CNPG `instances` is independent of API/worker replicas. Multi-server defaults ne
 
 ## Select a release
 
-Set `spec.version` to an exact entry in the installed operator's catalogue. Each entry's `upgradeFrom` lists the installed releases permitted to move to it; an empty list permits fresh installation and reconciliation of that same release. Unsupported transitions report `UnsupportedUpgrade` before changing managed resources.
-
-`status.pendingVersion` records the target before installation or upgrade begins. The operator retains it across failures and restarts, and rejects a different target with `UpgradeInProgress`. Restore `spec.version` to that pending target, correct the reported failure and let reconciliation finish. `status.currentVersion` advances and `pendingVersion` clears only after schema migration and both workload rollouts succeed. Pausing reconciliation leaves this target recorded.
-
-An operator restart resumes the selected release; it does not roll back schema changes. Use a maintenance window for incompatible schema changes, and recover with a matching database backup when required. The first supported cross-release upgrade must be rehearsed with populated data and outstanding jobs before publication.
+Set `spec.version` to an exact entry in the installed operator's catalogue. Each entry's `upgradeFrom` lists the installed releases permitted to move to it; an empty list permits fresh installation and reconciliation of that same release. A failed fresh installation keeps `status.pendingVersion` and is recovered as described in [recover from a failed upgrade](upgrades.md#recover-from-a-failed-upgrade). See [upgrades](upgrades.md) to move an instance to a newer release.
 
 ## Retry a failed schema Job
 

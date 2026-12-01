@@ -2,7 +2,7 @@
 
 A retained volume is not a backup. Configure CNPG object storage and verify recovery before relying on the installation. External database owners must provide their own backup and restore procedures.
 
-The pinned CNPG 1.29.1 platform supports native Barman backups. Backup/restore instances default to the PostgreSQL `system` image, which includes Barman; a custom image must supply those tools. This integration must be replaced with a backup plugin before upgrading to a CNPG release that removes native Barman. See the [CNPG backup reference](https://cloudnative-pg.io/docs/devel/appendixes/backup_barmanobjectstore/) and [image variants](https://github.com/cloudnative-pg/postgres-containers).
+The pinned CNPG 1.30.1 platform supports native Barman backups. Backup/restore instances default to the PostgreSQL `system` image, which includes Barman; a custom image must supply those tools. This integration must be replaced with a backup plugin before upgrading to a CNPG release that removes native Barman. See the [CNPG backup reference](https://cloudnative-pg.io/docs/devel/appendixes/backup_barmanobjectstore/) and [image variants](https://github.com/cloudnative-pg/postgres-containers).
 
 ## Managed database backups
 
