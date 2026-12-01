@@ -1,6 +1,6 @@
 # Deployment
 
-`platform/helmfile.yaml.gotmpl` manages selected CNPG, Traefik and cert-manager installations, the optional issuer chart, Metrics Server and the optional monitoring stack. Shared installations can be reused without Helm changes. See the [high-load guide](../docs/how-to/high-load.md) for multi-server settings, platform ownership checks and qualification. `operator/` is a native Kustomize installation. Each directory in `environments/` contains:
+`platform/helmfile.yaml.gotmpl` manages selected CNPG, Traefik and cert-manager installations, the optional issuer chart, Metrics Server and the optional monitoring stack. Shared installations can be reused without Helm changes. See the [high-load guide](../docs/operations/high-load.md) for multi-server settings, platform ownership checks and qualification. `operator/` is a native Kustomize installation. Each directory in `environments/` contains:
 
 ```text
 platform-values.yaml
@@ -61,7 +61,7 @@ endpoint for local access.
 The output contains secrets; keep it out of logs and committed files.
 The command evaluates exports only after retrieval succeeds. Kind provides
 `task kind:credentials CLUSTER=<name> PROFILE=local-kind`, with `INSTANCE`
-defaulting to `tadoss`. See [authentication](../docs/how-to/authentication.md)
+defaulting to `tadoss`. See [authentication](../docs/operations/authentication.md)
 for the optional Authentik deployment, credential fields, TLS and TADS
 Checker setup.
 

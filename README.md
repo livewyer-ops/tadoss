@@ -23,7 +23,7 @@ task kind:test CLUSTER=tadoss-demo PROFILE=local-kind
 
 Use a unique cluster name. `task kind:down CLUSTER=tadoss-demo` deletes that cluster and its data.
 
-Create and query a transcript with the [first-data walkthrough](docs/tutorials/quickstart.md#create-a-transcript).
+Create and query a transcript with the [first-data walkthrough](docs/getting-started/quickstart.md#create-a-transcript).
 
 ## Project
 
@@ -33,6 +33,6 @@ Create and query a transcript with the [first-data walkthrough](docs/tutorials/q
 | [operator](operator/README.md) | Go controller, CRD, release catalogue, envtest and Chainsaw tests |
 | [deploy](deploy/README.md) | Platform Helmfile, operator Kustomize base, environment and instance overlays |
 | [.tasks](.tasks) | Development, environment, instance, test, security and release commands |
-| [docs](docs/README.md) | Tutorials, operational guides, reference and design explanations |
+| [docs](docs/README.md) | Getting started, concepts, operations, reference and development guides |
 
 See [contributing](CONTRIBUTING.md), [security reporting](SECURITY.md), [support](SUPPORT.md) and the [changelog](CHANGELOG.md).
