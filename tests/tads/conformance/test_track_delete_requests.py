@@ -11,6 +11,8 @@ from tadoss.domain.validation import contract_schema, validate
 
 from tests.support import api as test_api
 
+pytestmark = [pytest.mark.tads_conformance, pytest.mark.tads_semantics]
+
 
 @pytest.mark.parametrize("updated_count", [1, 2])
 def test_async_deletion_preserves_later_mutations_and_recovers_claim(
@@ -142,3 +144,13 @@ def test_delete_failure_budget_counts_consecutive_failed_batches(api, request) -
         api.send("GET", "/track-delete-requests/" + request["id"]).json()["status"]
         == "error"
     )
+
+
+@pytest.mark.parametrize("reverse", ["true", "false"])
+def test_deletion_get_and_head_report_order(api, reverse):
+    get = api.send("GET", "/track-delete-requests", params={"reverse_order": reverse})
+    head = api.send("HEAD", "/track-delete-requests", params={"reverse_order": reverse})
+    assert head.content == b""
+    for response in (get, head):
+        assert response.headers["X-Paging-Reverse-Order"] == reverse
+        assert response.headers["X-Paging-Count"] == "0"

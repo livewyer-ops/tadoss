@@ -15,6 +15,8 @@ from tadoss.domain.validation import (
 from tests.support.api import TRACK_ID, event
 from tests.support.events import event_key
 
+pytestmark = [pytest.mark.tads_conformance, pytest.mark.tads_semantics]
+
 
 def test_bulk_validation_editing_and_global_ids(api) -> None:
     identifier = str(uuid4())

@@ -12,6 +12,8 @@ from tadoss.domain.validation import SPEC, contract_schema, validate
 
 from tests.support import api as test_api
 
+pytestmark = [pytest.mark.tads_conformance, pytest.mark.tads_semantics]
+
 
 def test_webhook_lifecycle_delivery_and_secret(api) -> None:
     webhook = api.register(tags={"kind": ["test"]})
