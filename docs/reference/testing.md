@@ -10,10 +10,10 @@
 | `task test:tads` | Both contract and semantic suites, with separate JUnit reports |
 | `task operator:test` | Resource tests and real API-server envtest with the race detector and Go coverage |
 | `task test:manifests` | Every environment render, issuer chart lint, Chainsaw syntax and documentation checks |
-| `task kind:test PROFILE=... CLUSTER=...` | Real migration, verified HTTPS ingress, API, worker, strict diff and deployed behaviour |
+| `task kind:test PROFILE=... CLUSTER=... [SUITE=smoke]` | Real migration, verified HTTPS ingress, API, worker, strict diff and deployed behaviour; `SUITE=smoke` runs only smoke-tier Chainsaw tests |
 | `task security:audit` | Locked Python and Go dependency advisories |
 
-CI qualifies local-kind, single-server and multi-server, including single-server on a native ARM64 runner. Release qualification uses the built immutable image references. Chainsaw covers lifecycle, recovery, deletion/retention, namespace deletion, external databases and credential rotation. Each test creates its own resources.
+CI qualifies local-kind, single-server and multi-server, including single-server on a native ARM64 runner. Pull requests run the smoke-tier Chainsaw tests on each profile: instance lifecycle, plus the multi-server profile test on its cluster. Pushes to main, releases and pull requests labelled `ci/full-operator-e2e` run the full suite. Pull requests that change only Markdown or `docs/` skip Kind. Release qualification uses the built immutable image references. Chainsaw covers lifecycle, recovery, deletion/retention, namespace deletion, external databases and credential rotation. Each test creates its own resources.
 
 Security policy and infrastructure regressions remain in `task test:all`; authentication also runs in `task test:fast`. `task test:tads` writes `reports/tads-contract.xml` and `reports/tads-semantics.xml`, both retained by CI.
 

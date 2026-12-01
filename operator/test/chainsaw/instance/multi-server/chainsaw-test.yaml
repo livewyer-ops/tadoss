@@ -4,7 +4,7 @@ metadata:
   name: multi-server-profile
   labels:
     test.tadoss.io/domain: instance
-    test.tadoss.io/tier: standard
+    test.tadoss.io/tier: smoke
     test.tadoss.io/profile: multi-server
 spec:
   catch:
