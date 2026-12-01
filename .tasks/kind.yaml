@@ -83,13 +83,19 @@ tasks:
           ENV_DIR: '{{.KIND_ENV}}'
           INSTANCE: '{{.INSTANCE | default "tadoss"}}'
   test:
-    desc: Qualify the selected profile, including strict idempotence
+    desc: Qualify the selected profile, including strict idempotence; SUITE=smoke runs only smoke-tier Chainsaw tests
+    vars:
+      SUITE: '{{.SUITE | default "full"}}'
+      SELECTOR: '{{if eq .SUITE "smoke"}}test.tadoss.io/tier=smoke{{if ne .PROFILE "multi-server"}},{{end}}{{end}}{{if ne .PROFILE "multi-server"}}test.tadoss.io/profile!=multi-server{{end}}'
+    preconditions:
+      - sh: test {{.SUITE | shellQuote}} = smoke || test {{.SUITE | shellQuote}} = full
+        msg: SUITE must be smoke or full
     cmds:
       - task: up
       - task: :env:diff
         vars: {ENV_DIR: '{{.KIND_ENV}}', STRICT: 'true'}
       - mkdir -p reports/{{.PROFILE | shellQuote}}
-      - 'KUBECONFIG={{.KUBECONFIG | shellQuote}} chainsaw test --config operator/test/chainsaw/configuration.yaml --test-dir operator/test/chainsaw --set-string apiImage={{.KIND_API_IMAGE | shellQuote}} --report-path reports/{{.PROFILE | shellQuote}} {{if ne .PROFILE "multi-server"}}--selector "test.tadoss.io/profile!=multi-server"{{end}}'
+      - 'KUBECONFIG={{.KUBECONFIG | shellQuote}} chainsaw test --config operator/test/chainsaw/configuration.yaml --test-dir operator/test/chainsaw --set-string apiImage={{.KIND_API_IMAGE | shellQuote}} --report-path reports/{{.PROFILE | shellQuote}} {{if .SELECTOR}}--selector {{.SELECTOR | shellQuote}}{{end}}'
       - task: qualify
   qualify:
     internal: true
