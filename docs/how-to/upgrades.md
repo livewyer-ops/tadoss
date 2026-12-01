@@ -42,7 +42,7 @@ Schedule a maintenance window. Upgrading the platform and operator can restart t
 
 ## Upgrade the platform and operator
 
-Platform chart pins, the operator overlay and environment layout come from the target release's source revision. Update your environment from that revision and keep your own values. When the operator overlay pins an image with `kustomize edit set image`, set it to the target release's operator image; otherwise the previous operator keeps running. For a [digest-pinned release overlay](../../deploy/README.md#install-a-digest-pinned-release), verify the target release's `install.yaml` and replace `operator/install.yaml` with it.
+Platform chart pins, the operator overlay and environment layout come from the target release's source revision. Update your environment's platform values and operator overlay from that revision and keep your own values. Keep each instance's `tadoss.yaml` as installed; the target revision's instance files name the new release, and applying them would upgrade every instance at once. When the operator overlay pins an image with `kustomize edit set image`, set it to the target release's operator image; otherwise the previous operator keeps running. For a [digest-pinned release overlay](../../deploy/README.md#install-a-digest-pinned-release), verify the target release's `install.yaml` and replace `operator/install.yaml` with it.
 
 Leave every instance's `spec.version` unchanged, review the differences, then apply:
 
@@ -54,14 +54,12 @@ task env:wait ENV=production KUBECONFIG=/path/to/cluster.yaml
 
 `env:apply` checks platform ownership, syncs Helmfile, applies the operator and waits for its rollout and CRD before applying instances. The new operator retains earlier supported catalogue entries, so instances stay on their installed release. It may still re-run the schema Job and roll the API and worker on the installed release's images. Confirm every instance is Ready before continuing.
 
-The ownership check only manages Helm releases whose latest revision has the description `TADOSS-platform`, and stops on any other selected release. Releases installed by 0.1.0-rc2 or earlier have no marker. After reviewing `env:diff`, sync them once directly; Helmfile records the marker, and `env:apply` then proceeds:
+The ownership check only manages Helm releases whose latest revision has the description `TADOSS-platform`, and stops on any other selected release. Releases installed by 0.1.0-rc2 or earlier have no marker. A direct sync skips the ownership check and takes over every selected release, so first set `platform.*.enabled: false` for any release another team manages. After reviewing `env:diff`, sync the rest once directly; Helmfile records the marker, and `env:apply` then proceeds:
 
 ```sh
 helmfile --kubeconfig /path/to/cluster.yaml --file deploy/platform/helmfile.yaml.gotmpl \
   --state-values-file deploy/environments/production/platform-values.yaml sync
 ```
-
-To keep a release that another team manages instead, set its `platform.*.enabled: false`.
 
 ## Upgrade each instance
 
@@ -73,7 +71,7 @@ task env:apply ENV=production INSTANCE=archive KUBECONFIG=/path/to/cluster.yaml
 task env:wait ENV=production INSTANCE=archive KUBECONFIG=/path/to/cluster.yaml
 ```
 
-`status.pendingVersion` records the target before the upgrade begins. `status.currentVersion` advances and `pendingVersion` clears only after schema migration and both workload rollouts succeed. Pausing reconciliation leaves the target recorded.
+`status.pendingVersion` records the target before installation or upgrade begins. `status.currentVersion` advances and `pendingVersion` clears only after schema migration and both workload rollouts succeed. Pausing reconciliation leaves the target recorded.
 
 Check known schemas, tracks and event ranges through the API, using `task env:credentials` for access. Then upgrade the next instance.
 

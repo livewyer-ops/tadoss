@@ -15,7 +15,7 @@ CNPG `instances` is independent of API/worker replicas. Multi-server defaults ne
 
 ## Select a release
 
-Set `spec.version` to an exact entry in the installed operator's catalogue. Each entry's `upgradeFrom` lists the installed releases permitted to move to it; an empty list permits fresh installation and reconciliation of that same release. See [upgrades](upgrades.md) to move an instance to a newer release.
+Set `spec.version` to an exact entry in the installed operator's catalogue. Each entry's `upgradeFrom` lists the installed releases permitted to move to it; an empty list permits fresh installation and reconciliation of that same release. A failed fresh installation keeps `status.pendingVersion` and is recovered as described in [recover from a failed upgrade](upgrades.md#recover-from-a-failed-upgrade). See [upgrades](upgrades.md) to move an instance to a newer release.
 
 ## Retry a failed schema Job
 

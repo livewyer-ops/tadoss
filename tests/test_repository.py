@@ -67,12 +67,12 @@ def test_hand_written_versions_match_release():
         "src/app/tadoss/release.json",
     }
     paths = subprocess.run(
-        ["git", "ls-files", "-co", "--exclude-standard"],  # noqa: S607
+        ["git", "ls-files", "-z"],  # noqa: S607
         cwd=ROOT,
         check=True,
         capture_output=True,
         text=True,
-    ).stdout.split()
+    ).stdout.split("\0")
     found = []
     for name in paths:
         path = ROOT / name
