@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.0-rc4
+
+Upgrades from RC3 retain the `0001_baseline` database and existing data, with no database, platform or profile changes. Clients see one change: deletion timeranges are now reported only when a deletion is complete. Clients that read `timerange` on `tracks/events_deleted` webhooks, or `timerange_to_delete` and `timerange_remaining` on Track Delete Requests, must handle them being absent.
+
+- Report a deletion timerange only when every Track Event wholly inside it has been deleted, as TADS requires. `tracks/events_deleted` webhooks omit `timerange` when events inside the deleted span remain, for example after deleting by `ids`. Track Delete Requests filtered by `ids` omit `timerange_to_delete` and `timerange_remaining`.
+- Pin the BBC TADS specification at `8ebbd06`, which corrects the `allow_overlaps` wording: setting it to `false` is rejected while overlapping events exist. TADOSS already enforced this.
+- Trace every normative statement in the pinned contract to the conformance tests that prove it, or to a recorded reason, in `tests/tads/requirements.yaml`. `task test:tads:inventory` reports the trace.
+- Organise the TADS conformance tests under `tests/tads/conformance`, selected by marker, to match the TAMOSS layout.
+
 ## 0.1.0-rc3
 
 Upgrades from RC2 retain the `0001_baseline` database and existing data. Upgrading a `multi-server` instance changes its database. Unless the instance sets `backends.db.cnpg.affinity` and `backends.db.cnpg.postgresql.synchronous` itself, the operator now requires its three PostgreSQL instances on separate nodes and enables synchronous replication with `dataDurability: required`. With fewer than three schedulable nodes, the database rollout stalls with pending pods and writes pause until a standby is available. Check node capacity before upgrading. To upgrade on fewer nodes, set `affinity.podAntiAffinityType: preferred`, and set `synchronous` with `dataDurability: preferred` so writes continue without a standby.
