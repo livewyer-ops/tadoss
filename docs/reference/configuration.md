@@ -98,7 +98,7 @@ JWT verification requires `exp`, `sub`, `iss` and `aud`; the nonempty `sub` is t
 
 | Condition | Meaning and useful reasons |
 | --- | --- |
-| `Ready` | Overall rollout; `Available`, `Paused`, `ConfigurationInvalid`, `DatabasePending`, `DatabaseSecretMissing`, `DatabaseSecretInvalid`, `DatabaseCAMissing`, `DatabaseCAInvalid`, `SchemaPending`, `SchemaFailed`, `RolloutPending`, `DeletionBlocked`, `RestoreRequiresNewInstance`, `ReconcileFailed` |
+| `Ready` | Overall rollout; `Available`, `Paused`, `ConfigurationInvalid`, `UnsupportedVersion`, `UnsupportedUpgrade`, `UpgradeInProgress`, `ReleasePending`, `DatabasePending`, `DatabaseSecretMissing`, `DatabaseSecretInvalid`, `DatabaseCAMissing`, `DatabaseCAInvalid`, `SchemaPending`, `SchemaFailed`, `RolloutPending`, `DeletionBlocked`, `RestoreRequiresNewInstance`, `ReconcileFailed` |
 | `DatabaseReady` | Managed database Pods are ready on the selected image and URI/CA inputs are available; an external database is not probed by the controller |
 | `SchemaMigrated` | The selected schema Job completed |
 | `APIReady`, `WorkerReady` | All replicas match the current Deployment generation and are available |
