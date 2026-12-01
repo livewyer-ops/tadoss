@@ -1,0 +1,248 @@
+# Normative statements in the pinned BBC TADS API document and schemas, one
+# entry per distinct sentence. tests/tads/conformance/test_requirements_trace.py
+# fails when this list and the contract disagree, so a specification bump
+# surfaces each new or changed requirement here.
+#
+# binds: whether the statement obliges the server or its clients.
+# untested: why a server requirement has no tagged test. Tests declare the
+# requirements they prove with `bbc-id: <id>` lines in their docstrings.
+
+- id: semantic.filters.tag_value_url_encoded
+  binds: client
+  text: The value MUST be URL encoded where special characters are present.
+- id: semantic.filters.tag_name_and_value_url_encoded
+  binds: client
+  text: The {name} and the value MUST be URL encoded where special characters are present.
+- id: semantic.filters.tag_exists_name_url_encoded
+  binds: client
+  text: '{name} MUST be URL encoded where special characters are present.'
+- id: semantic.schemas.delete_rejected_while_referenced
+  binds: server
+  text: Service Implementations MUST reject the request if any Tracks exist that refer to
+    the Payload Schema.
+- id: semantic.tags.tag_name_url_encoded
+  binds: client
+  text: The tag name (used as the key in `tags`). {name} MUST be URL encoded where special
+    characters are present.
+- id: semantic.webhooks.urls_hidden_from_other_users
+  binds: server
+  text: Service Implementations SHOULD take steps to avoid displaying URLs to users other
+    than those who have suitable permissions (e.g. the owning user).
+- id: semantic.webhooks.api_key_header_sent
+  binds: server
+  text: HTTP events sent by the service to a client webhook's endpoint SHOULD include a header
+    with the header name given by `api_key_name` and the header value given by `api_key_value`.
+- id: semantic.webhooks.client_verifies_api_key
+  binds: client
+  text: Clients SHOULD verify this against the value they provided when registering the webhook.
+- id: semantic.webhooks.partial_filtering_permitted
+  binds: server
+  text: Service Implementations MAY partially support event filtering and transformations.
+- id: semantic.webhooks.unsupported_filter_rejected
+  binds: server
+  text: Service Implementations SHALL return a 400 response code if the filtering or transformation
+    specified in the request is not supported.
+  untested: 'Not applicable: TADOSS supports every webhook filter in the pinned contract (`schema_ids`,
+    `track_ids`, `timeline_reference.entity_id` and `editable_events`), and the contract defines
+    no transformations.'
+- id: semantic.webhooks.ssrf_mitigated
+  binds: server
+  text: Service Implementations SHOULD consider the security implications of providing webhooks,
+    and include appropriate mitigations against Server Side Request Forgery (SSRF) attacks
+    and similar.
+- id: semantic.webhooks.modification_authorised
+  binds: server
+  text: Service Implementations SHOULD take appropriate steps to authorize the modification
+    of existing webhooks.
+- id: semantic.webhooks.ssrf_mitigated_on_delete
+  binds: server
+  text: Service Implementations SHOULD consider the security implementations of providing
+    webhooks, and include appropriate mitigations against Server Side Request Forgery (SSRF)
+    attacks and similar.
+  untested: 'Not applicable: deleting a webhook sends no request to its URL. Delivery mitigations
+    are traced under `semantic.webhooks.ssrf_mitigated`.'
+- id: semantic.webhooks.deletion_authorised
+  binds: server
+  text: Service Implementations SHOULD take appropriate steps to authorize the deleting of
+    webhooks.
+- id: semantic.tracks.metadata_edit_limits_permitted
+  binds: server
+  text: Note, determining the impact of Track metadata edits on all these Track Events could
+    be a costly compute operation and so Service Implementations MAY choose to limit the Track
+    metadata modifications that are permitted in certain scenarios.
+- id: semantic.tracks.read_only_rejects_mutations
+  binds: server
+  text: If set to 'true', Service Implementations MUST reject client requests to create, modify
+    or delete Track metadata (other than the `read_only` property) or its Track Events.
+- id: semantic.tracks.read_only_rejects_track_delete
+  binds: server
+  text: Service Implementations MUST also reject requests to delete the Track.
+- id: semantic.tracks.no_overlaps_rejects_overlapping_events
+  binds: server
+  text: If set to 'false', Service Implementations MUST reject client requests to create overlapping
+    Track Events within the Track.
+- id: semantic.tracks.allow_overlaps_false_rejected_with_overlaps
+  binds: server
+  text: A request to change this value to 'false' MUST be rejected with a `400` error if overlapping
+    Track Events already exist in the Track.
+- id: semantic.tracks.editable_events_false_rejects_edits
+  binds: server
+  text: If set to 'false', service implementations MUST reject client requests to edit existing
+    Track Events owned by the Track.
+- id: semantic.events.listing_may_be_empty
+  binds: server
+  text: This array MAY be empty.
+- id: semantic.events.sorting_respects_inclusivity
+  binds: server
+  text: Service Implementations MUST take into account the inclusive/exclusive marker associated
+    with a timestamp when it is used for sorting.
+- id: semantic.events.client_may_supply_id
+  binds: client
+  text: Each Track Event in the request body MAY specify an `id` to identify the Track Event.
+- id: semantic.events.id_generated_or_replaced
+  binds: server
+  text: The Service Implementation MUST generate an `id` for the Track Event.
+- id: semantic.events.batch_processes_all_events
+  binds: server
+  text: The Service Implementation SHOULD attempt to process all the Track Events in the request
+    body regardless of any errors that might occur.
+- id: semantic.events.batch_error_isolated
+  binds: server
+  text: That is, an error in processing one Track Event SHOULD NOT prevent the other Track
+    Events from being processed.
+- id: semantic.events.per_event_status_codes
+  binds: server
+  text: 'Inside this response body, the `http_status_code` property MUST use the following
+    values:'
+- id: semantic.events.id_unique_in_store
+  binds: server
+  text: The `id` of each Track Event MUST be unique within the Store Instance.
+- id: semantic.events.single_owning_track
+  binds: server
+  text: Each Track Event MUST belong to exactly one Track.
+- id: semantic.events.payload_matches_schema
+  binds: server
+  text: '`payload` MUST validate against the Track''s Payload Schema, identified by the `schema_id`
+    property of the Track.'
+- id: semantic.events.timerange_valid_for_track
+  binds: server
+  text: '`timerange` MUST be valid according to the `timerange` definition and the relevant
+    Track properties (such as `edit_rate` and `allow_overlaps`).'
+- id: semantic.webhooks.events_deleted_timerange_only_when_complete
+  binds: server
+  text: This property MUST only be present if all the Track Events that wholly overlap with
+    this timerange have been deleted from the specified Track.
+  untested: 'Violated: `tracks/events_deleted` always carries the span of the deleted batch,
+    even when events inside that span remain (for example after deleting by `ids`).'
+- id: semantic.webhooks.events_deleted_timerange_start
+  binds: server
+  text: The `timerange` start MUST match the earliest start value of a deleted Track Event's
+    `timerange`.
+  untested: Implemented by `delete_batch`, but no test asserts the webhook `timerange`.
+- id: semantic.webhooks.events_deleted_timerange_end
+  binds: server
+  text: The `timerange` end MUST match the latest end value of a deleted Track Event's `timerange`.
+  untested: Implemented by `delete_batch`, but no test asserts the webhook `timerange`.
+- id: semantic.schemas.created_by_default
+  binds: server
+  text: Service Implementations SHOULD set suitable default values for `created_by` based
+    on the principal accessing the systems.
+  untested: Implemented by `save_schema`, but no test asserts it.
+- id: semantic.schemas.updated_by_default
+  binds: server
+  text: Service Implementations SHOULD set suitable default values for `updated_by` based
+    on the principal accessing the system.
+  untested: Implemented by `save_schema`, but no test asserts it.
+- id: semantic.records.managed_timestamps_ignored_on_put
+  binds: server
+  text: Service Implementations SHOULD ignore this if given in a PUT request, and instead
+    manage it internally
+  untested: Implemented by `save_schema` and `save_track`, but no test sends different values
+    on PUT.
+- id: semantic.deletion.timerange_to_delete_only_when_complete
+  binds: server
+  text: This property MUST only be present if all the Track Events (from the specified Track)
+    that wholly overlap with this timerange are to be deleted in this request.
+  untested: 'Violated: an asynchronous delete request filtered by `ids` reports `timerange_to_delete`
+    as the request `timerange`, or `_` when none is given, although events outside the filter
+    remain.'
+- id: semantic.deletion.timerange_remaining_requires_to_delete
+  binds: server
+  text: This property MUST only be present if `timerange_to_delete` is also present.
+- id: semantic.deletion.created_by_default
+  binds: server
+  text: Service Implementations SHOULD set suitable default values for `created_by` based
+    on the principal accessing the system.
+  untested: Implemented by `request_delete`, but no test asserts it.
+- id: semantic.events.positive_duration_inclusive_exclusive
+  binds: client
+  text: For Track Events with a duration of greater than zero, timerange start SHOULD be inclusive
+    and end SHOULD be exclusive.
+- id: semantic.tracks.created_by_default
+  binds: server
+  text: Service Implementations SHOULD set suitable default values for `created_by` based
+    on the principal accessing the system, and MAY permit clients to edit the value, subject
+    to suitable permissions-based limitations.
+  untested: Implemented by `save_track`, but no test asserts it.
+- id: semantic.tracks.updated_by_default
+  binds: server
+  text: Service Implementations SHOULD set suitable default values for `updated_by` based
+    on the principal accessing the system, and MAY permit clients to edit the value, subject
+    to suitable permissions-based limitations.
+  untested: Implemented by `save_track`, but no test asserts it.
+- id: semantic.tracks.metadata_version_default
+  binds: server
+  text: Service Implementations SHOULD set suitable default values for `metadata_version`
+    whenever Track metadata is changed and `metadata_version` is either not set by the client,
+    or set to it's existing value.
+- id: semantic.tracks.metadata_version_client_editable
+  binds: server
+  text: Service Implementations MAY permit clients to edit the value, subject to suitable
+    permissions-based limitations.
+- id: semantic.tracks.client_preserves_metadata_version
+  binds: client
+  text: Where media is transferred between TADS Service Instances without changing the Track
+    metadata, clients SHOULD maintain the `metadata_version`.
+- id: semantic.tracks.metadata_version_accepted_on_create
+  binds: server
+  text: To support this, Service Implementations SHOULD always accept the setting of `metadata_version`
+    by the client on initial Track creation.
+  untested: Implemented by `save_track`, but no test creates a Track with a `metadata_version`.
+- id: semantic.tracks.metadata_version_updated_by_child_endpoints
+  binds: server
+  text: Service Implementations SHOULD update this field where metadata is updated via child
+    endpoints.
+- id: semantic.tracks.timerange_ignored_on_put
+  binds: server
+  text: Service Implementations MUST ignore this if given in a PUT request, and instead manage
+    it internally.
+  untested: Implemented by `save_track`, but no test sends a different `timerange` on PUT.
+- id: semantic.tracks.payload_conforms_to_schema
+  binds: server
+  text: The ID of the Payload Schema that each Track Event `payload` in this Track MUST conform
+    to.
+- id: semantic.tracks.edit_rate_grid
+  binds: server
+  text: Where set, the `timerange` of each Track Event owned by this Track MUST be normalised
+    to a grid of this rate, with an epoch timestamp of `0:0`.
+- id: semantic.tracks.client_uses_grid_timerange
+  binds: client
+  text: When populating the `timerange` of each Track Event in this Track, Client Implementations
+    MUST use a value that meets this requirement.
+- id: semantic.tracks.edit_rate_enforced
+  binds: server
+  text: Service Implementations MUST ensure that each Track Event in this Track has a `timerange`
+    that meets this requirement.
+- id: semantic.webhooks.error_field_permitted
+  binds: server
+  text: Amongst other conditions, implementations MAY use this field to indicate failure to
+    deliver webhooks resulting in return codes other than the 200 Success described in the
+    the webhook event schemas.
+- id: semantic.webhooks.retries_before_error
+  binds: server
+  text: Service Implementations SHOULD implement appropriate retries and only enter the `error`
+    state when absolutely necessary.
+- id: semantic.webhooks.error_to_disabled_rejected
+  binds: server
+  text: Attempting to transition an `error` status to `disabled` SHOULD be rejected.
+  untested: Implemented by `webhook_save`, but no test attempts the transition.

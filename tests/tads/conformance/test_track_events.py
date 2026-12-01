@@ -19,6 +19,14 @@ pytestmark = [pytest.mark.tads_conformance, pytest.mark.tads_semantics]
 
 
 def test_bulk_validation_editing_and_global_ids(api) -> None:
+    """bbc-id: semantic.tracks.editable_events_false_rejects_edits
+    bbc-id: semantic.events.id_generated_or_replaced
+    bbc-id: semantic.events.batch_processes_all_events
+    bbc-id: semantic.events.batch_error_isolated
+    bbc-id: semantic.events.per_event_status_codes
+    bbc-id: semantic.events.id_unique_in_store
+    bbc-id: semantic.events.payload_matches_schema
+    """
     identifier = str(uuid4())
     response = api.send(
         "POST",
@@ -59,6 +67,11 @@ def test_bulk_validation_editing_and_global_ids(api) -> None:
 
 
 def test_batch_ownership_prefetch_preserves_partial_success_and_duplicates(api) -> None:
+    """bbc-id: semantic.tracks.editable_events_false_rejects_edits
+    bbc-id: semantic.events.batch_processes_all_events
+    bbc-id: semantic.events.batch_error_isolated
+    bbc-id: semantic.events.per_event_status_codes
+    """
     for editable in (True, False):
         api.send("PUT", f"/tracks/{TRACK_ID}/editable_events", editable, status=204)
         identifier = str(uuid4())
@@ -90,6 +103,7 @@ def test_batch_ownership_prefetch_preserves_partial_success_and_duplicates(api) 
 
 
 def test_boundaries_sorting_pagination_and_contained_deletion(api) -> None:
+    """bbc-id: semantic.events.sorting_respects_inclusivity"""
     inputs = [
         event("[2:0_20:0)"),
         event("[0:0_10:0)"),
@@ -124,6 +138,12 @@ def test_boundaries_sorting_pagination_and_contained_deletion(api) -> None:
 
 
 def test_overlap_grid_and_atomic_concurrent_writes(api) -> None:
+    """bbc-id: semantic.tracks.no_overlaps_rejects_overlapping_events
+    bbc-id: semantic.tracks.allow_overlaps_false_rejected_with_overlaps
+    bbc-id: semantic.events.timerange_valid_for_track
+    bbc-id: semantic.tracks.edit_rate_grid
+    bbc-id: semantic.tracks.edit_rate_enforced
+    """
     api.send(
         "PUT",
         f"/tracks/{TRACK_ID}",
@@ -222,6 +242,7 @@ def test_api_authentication(api) -> None:
 
 
 def test_delete_is_scoped_to_track(api) -> None:
+    """bbc-id: semantic.events.single_owning_track"""
     other = str(uuid4())
     api.send("PUT", f"/tracks/{other}", {**api.track, "id": other}, status=201)
     kept = api.send("POST", f"/tracks/{other}/events", event()).json()
@@ -234,6 +255,7 @@ def test_delete_is_scoped_to_track(api) -> None:
 
 
 def test_order_matches_library_key(api) -> None:
+    """bbc-id: semantic.events.sorting_respects_inclusivity"""
     inputs = ["_", "_1:0]", "[5:0_", "[1:0]", "[0:0_10:0)", "[2:0_20:0)", "(1:0_2:0]"]
     api.send("POST", api.events, [event(value) for value in inputs])
     documents = api.send("GET", api.events).json()
@@ -290,6 +312,7 @@ def test_keyset_paging_survives_concurrent_inserts(api) -> None:
 
 
 def test_empty_timeranges(api) -> None:
+    """bbc-id: semantic.events.timerange_valid_for_track"""
     response = api.send("POST", api.events, [event("[1:0_1:0)"), event("()")])
     assert [r["http_status_code"] for r in response.json()["responses"]] == [400, 400]
     api.send("POST", api.events, event())
@@ -318,6 +341,9 @@ def test_decoded_event_cursor_identifiers_are_validated(api, subtests) -> None:
 @pytest.mark.parametrize("batch_size", [1, 2])
 @pytest.mark.parametrize("allow_overlaps", [True, False])
 def test_same_id_on_two_tracks_concurrently(api, batch_size, allow_overlaps) -> None:
+    """bbc-id: semantic.events.id_unique_in_store
+    bbc-id: semantic.events.single_owning_track
+    """
     api.send("PUT", f"/tracks/{TRACK_ID}/allow_overlaps", allow_overlaps, status=204)
     other = str(uuid4())
     api.send(
@@ -379,6 +405,9 @@ def test_coverage_and_track_filters_with_unbounded_events(api) -> None:
 
 
 def test_storage_errors_preserve_valid_batch_members(api) -> None:
+    """bbc-id: semantic.events.batch_processes_all_events
+    bbc-id: semantic.events.batch_error_isolated
+    """
     for text in ("bad\x00", "bad\ud800"):
         body = [
             event(),

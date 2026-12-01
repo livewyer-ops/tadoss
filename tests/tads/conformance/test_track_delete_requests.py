@@ -62,6 +62,7 @@ def test_whole_track_deletion_reserves_track(api) -> None:
 
 
 def test_rejected_mutations_do_not_enqueue(api) -> None:
+    """bbc-id: semantic.webhooks.ssrf_mitigated"""
     api.register()
     api.send("POST", api.events, test_api.event(payload={"text": 4}))
     assert not worker.run_once(api.app.state.pool, api.app.state.settings)
@@ -74,6 +75,7 @@ def test_rejected_mutations_do_not_enqueue(api) -> None:
 
 
 def test_deletion_paging_expiry_and_progress(api) -> None:
+    """bbc-id: semantic.deletion.timerange_remaining_requires_to_delete"""
     api.app.state.settings = replace(api.app.state.settings, delete_batch_size=1)
     api.send(
         "POST",

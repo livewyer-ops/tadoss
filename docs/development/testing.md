@@ -8,7 +8,7 @@
 | `task test:tads:contract` | Pinned document, registered operations, response schemas and headers without PostgreSQL |
 | `task test:tads:semantics` | PostgreSQL record, event, webhook and deletion behaviour |
 | `task test:tads` | Both contract and semantic suites, with separate JUnit reports |
-| `task test:tads:inventory` | Markdown list of the TADS conformance files and collected tests |
+| `task test:tads:inventory` | Markdown list of the TADS conformance files, collected tests and requirement trace |
 | `task operator:test` | Resource tests and real API-server envtest with the race detector and Go coverage |
 | `task test:manifests` | Every environment render, issuer chart lint, Chainsaw syntax and documentation checks |
 | `task kind:test PROFILE=... CLUSTER=... [SUITE=smoke]` | Real migration, verified HTTPS ingress, API, worker, strict diff and deployed behaviour; `SUITE=smoke` runs only smoke-tier Chainsaw tests |
@@ -19,6 +19,8 @@ CI qualifies local-kind, single-server and multi-server, including single-server
 Security policy and infrastructure regressions remain in `task test:all`; authentication also runs in `task test:fast`. `task test:tads` writes `reports/tads-contract.xml` and `reports/tads-semantics.xml`, and `task test:tads:inventory` writes `reports/tads-conformance-inventory.md`; CI retains all three.
 
 `tests/tads/conformance` holds the BBC conformance tests, grouped by specification area and laid out like the TAMOSS TAMS conformance suite. Markers select each suite: `tads_conformance` with `tads_contract` or `tads_semantics`. Tests in those files marked `tadoss_extension` (behaviour beyond the TADS specification) or `tadoss_security` (authentication and hardening policy) run in `task test:all` but stay out of the TADS reports.
+
+`tests/tads/requirements.yaml` lists every normative sentence (MUST, SHALL, SHOULD or MAY) in the pinned API document and schemas, with an identifier and whether it binds the server or its clients. Conformance tests declare the requirements they prove with `bbc-id: <identifier>` lines in their docstrings. `test_requirements_trace.py` fails when the catalogue and the contract disagree, when a test names an unknown identifier, or when a server MUST, SHALL or SHOULD has neither a test nor an `untested` reason, so a specification bump lists each new or changed requirement. The inventory renders the trace as a table. App notes are out of scope: their normative statements bind clients.
 
 The pytest contract cases identify every published operation in JUnit output and compare it with the native FastAPI routes. Shared API fixtures validate responses and documented headers directly against the unmodified vendored BBC specification and its external schemas. HEAD responses must retain paging headers and contain no body. Semantic regression tests cover read-only state, JSON equality, invalid batch records, keyset pagination, range boundaries, JWT claims/scopes, webhook ownership/delivery, stale worker claims, deletion cutoffs and rollback when commit fails. These checks do not certify every possible input. Backup success must additionally be followed by the recovery exercise in the operations guide.
 

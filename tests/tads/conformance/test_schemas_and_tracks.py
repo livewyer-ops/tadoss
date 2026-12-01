@@ -26,6 +26,9 @@ pytestmark = [pytest.mark.tads_conformance, pytest.mark.tads_semantics]
 
 
 def test_read_only_applies_to_all_mutations(api, subtests) -> None:
+    """bbc-id: semantic.tracks.read_only_rejects_mutations
+    bbc-id: semantic.tracks.read_only_rejects_track_delete
+    """
     api.send("POST", api.events, event())
     api.send("PUT", f"/tracks/{TRACK_ID}/read_only", True, status=204)
     for method, path, body in [
@@ -48,6 +51,8 @@ def test_read_only_applies_to_all_mutations(api, subtests) -> None:
 
 def test_encoded_tag_names_preserve_identity(api) -> None:
     # ASGITransport decodes the wire path once, matching Uvicorn.
+    """bbc-id: semantic.tags.tag_name_url_encoded"""
+
     async def exercise():
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=api.app),
@@ -84,6 +89,9 @@ def test_encoded_tag_names_preserve_identity(api) -> None:
 
 
 def test_schema_references_and_property_endpoints(api) -> None:
+    """bbc-id: semantic.events.payload_matches_schema
+    bbc-id: semantic.tracks.payload_conforms_to_schema
+    """
     schema = {
         "$defs": {"text": {"type": "string"}},
         "properties": {"text": {"$ref": "#/$defs/text"}},
@@ -172,6 +180,7 @@ def test_schema_listing_filters_and_paging(api, subtests) -> None:
 
 
 def test_read_only_tag_cannot_unlock(api) -> None:
+    """bbc-id: semantic.tracks.read_only_rejects_mutations"""
     api.send("PUT", f"/tracks/{TRACK_ID}/tags/read_only", "tag", status=204)
     api.send("PUT", f"/tracks/{TRACK_ID}/read_only", True, status=204)
     api.send("PUT", f"/tracks/{TRACK_ID}/tags/read_only", "changed", status=403)
@@ -180,6 +189,7 @@ def test_read_only_tag_cannot_unlock(api) -> None:
 
 
 def test_json_equality_distinguishes_booleans(api) -> None:
+    """bbc-id: semantic.tracks.metadata_version_default"""
     sid = str(uuid4())
     body = {"id": sid, "schema": {"const": True}}
     api.send("PUT", f"/schemas/{sid}", body, status=201)
@@ -232,6 +242,10 @@ def test_metadata_edits_only_scan_changed_constraints(api, monkeypatch) -> None:
 def test_collection_filters_preserve_scalar_array_and_or_membership(
     api, subtests
 ) -> None:
+    """bbc-id: semantic.filters.tag_value_url_encoded
+    bbc-id: semantic.filters.tag_name_and_value_url_encoded
+    bbc-id: semantic.filters.tag_exists_name_url_encoded
+    """
     from urllib.parse import quote
 
     key = 'language.part/"'
@@ -290,6 +304,10 @@ def test_collection_filters_preserve_scalar_array_and_or_membership(
 
 
 def test_lifecycle_filters_and_persistence(api) -> None:
+    """bbc-id: semantic.schemas.delete_rejected_while_referenced
+    bbc-id: semantic.tracks.metadata_version_default
+    bbc-id: semantic.tracks.metadata_version_updated_by_child_endpoints
+    """
     validate(api.send("GET", "/service").json(), contract_schema("service"))
     created = api.send("GET", f"/tracks/{TRACK_ID}").json()
     api.send("POST", api.events, event())

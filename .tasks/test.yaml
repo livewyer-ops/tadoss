@@ -16,7 +16,7 @@ tasks:
       - uv run --project src --frozen python scripts/performance.py {{.CLI_ARGS}}
   fast:
     desc: Run checks that do not require PostgreSQL or Kubernetes
-    cmds: ["uv run --project src --frozen pytest -c src/pyproject.toml -q tests/test_settings.py tests/test_environment.py tests/test_repository.py tests/tads/conformance/test_openapi_contract.py tests/test_auth.py tests/test_documented_task_commands.py tests/test_chainsaw_native_policy.py tests/test_chainsaw_fixture_programmes.py tests/workers/test_worker_http_health.py tests/test_vendor_spec.py tests/test_support_bundle.py tests/test_release.py tests/test_webhook_delivery.py"]
+    cmds: ["uv run --project src --frozen pytest -c src/pyproject.toml -q tests/test_settings.py tests/test_environment.py tests/test_repository.py tests/tads/conformance/test_openapi_contract.py tests/tads/conformance/test_requirements_trace.py tests/test_auth.py tests/test_documented_task_commands.py tests/test_chainsaw_native_policy.py tests/test_chainsaw_fixture_programmes.py tests/workers/test_worker_http_health.py tests/test_vendor_spec.py tests/test_support_bundle.py tests/test_release.py tests/test_webhook_delivery.py"]
   all:
     desc: Run Python tests against isolated PostgreSQL schemas
     cmds:
@@ -55,6 +55,8 @@ tasks:
           printf '\n## Collected Tests\n\n```text\n'
           uv run --project src --frozen pytest -c src/pyproject.toml --no-header '{{.TADS_CONFORMANCE_DIR}}' -m '{{.TADS_CONFORMANCE_MARK}}' --collect-only -q
           printf '```\n'
+          printf '\n## Requirement Trace\n\n'
+          uv run --project src --frozen python -m tests.support.requirements
         } > reports/tads-conformance-inventory.md
   manifests:
     desc: Validate native installation and environment rendering
