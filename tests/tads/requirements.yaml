@@ -132,17 +132,13 @@
   binds: server
   text: This property MUST only be present if all the Track Events that wholly overlap with
     this timerange have been deleted from the specified Track.
-  untested: 'Violated: `tracks/events_deleted` always carries the span of the deleted batch,
-    even when events inside that span remain (for example after deleting by `ids`).'
 - id: semantic.webhooks.events_deleted_timerange_start
   binds: server
   text: The `timerange` start MUST match the earliest start value of a deleted Track Event's
     `timerange`.
-  untested: Implemented by `delete_batch`, but no test asserts the webhook `timerange`.
 - id: semantic.webhooks.events_deleted_timerange_end
   binds: server
   text: The `timerange` end MUST match the latest end value of a deleted Track Event's `timerange`.
-  untested: Implemented by `delete_batch`, but no test asserts the webhook `timerange`.
 - id: semantic.schemas.created_by_default
   binds: server
   text: Service Implementations SHOULD set suitable default values for `created_by` based
@@ -163,9 +159,6 @@
   binds: server
   text: This property MUST only be present if all the Track Events (from the specified Track)
     that wholly overlap with this timerange are to be deleted in this request.
-  untested: 'Violated: an asynchronous delete request filtered by `ids` reports `timerange_to_delete`
-    as the request `timerange`, or `_` when none is given, although events outside the filter
-    remain.'
 - id: semantic.deletion.timerange_remaining_requires_to_delete
   binds: server
   text: This property MUST only be present if `timerange_to_delete` is also present.
@@ -216,7 +209,6 @@
   binds: server
   text: Service Implementations MUST ignore this if given in a PUT request, and instead manage
     it internally.
-  untested: Implemented by `save_track`, but no test sends a different `timerange` on PUT.
 - id: semantic.tracks.payload_conforms_to_schema
   binds: server
   text: The ID of the Payload Schema that each Track Event `payload` in this Track MUST conform

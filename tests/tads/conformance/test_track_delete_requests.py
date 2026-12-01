@@ -165,6 +165,9 @@ def test_deletion_get_and_head_report_order(api, reverse):
 def test_timerange_to_delete_only_when_every_contained_event_is_deleted(
     api, params, expected
 ) -> None:
+    """bbc-id: semantic.deletion.timerange_to_delete_only_when_complete
+    bbc-id: semantic.deletion.timerange_remaining_requires_to_delete
+    """
     api.app.state.settings = replace(api.app.state.settings, delete_batch_size=1)
     identifiers = [str(uuid4()) for _ in range(3)]
     api.send(
