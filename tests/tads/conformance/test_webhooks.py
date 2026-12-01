@@ -16,6 +16,7 @@ pytestmark = [pytest.mark.tads_conformance, pytest.mark.tads_semantics]
 
 
 def test_webhook_lifecycle_delivery_and_secret(api) -> None:
+    """bbc-id: semantic.webhooks.api_key_header_sent"""
     webhook = api.register(tags={"kind": ["test"]})
     validate(webhook, contract_schema("webhook-get"))
     assert "api_key_value" not in webhook
@@ -48,6 +49,10 @@ def test_webhook_lifecycle_delivery_and_secret(api) -> None:
 
 
 def test_webhook_owner_and_stale_revision(api) -> None:
+    """bbc-id: semantic.webhooks.urls_hidden_from_other_users
+    bbc-id: semantic.webhooks.modification_authorised
+    bbc-id: semantic.webhooks.deletion_authorised
+    """
     webhook = api.register()
     with store.transaction(api.app.state.pool) as db:
         with pytest.raises(Exception) as error:
@@ -80,6 +85,7 @@ def test_expired_delete_claim_rolls_back_mutation(api) -> None:
 
 
 def test_all_notification_types_and_retry(api) -> None:
+    """bbc-id: semantic.webhooks.retries_before_error"""
     api.register()
     schema, track, identifier = (str(uuid4()), str(uuid4()), str(uuid4()))
     api.send(
@@ -130,6 +136,7 @@ def test_all_notification_types_and_retry(api) -> None:
 def test_webhook_failures_finish_subscription_and_allow_get_put_reenable(
     api, caplog, subtests
 ) -> None:
+    """bbc-id: semantic.webhooks.retries_before_error"""
     import http.client
 
     settings = replace(api.app.state.settings, webhook_max_attempts=1)
@@ -155,6 +162,7 @@ def test_webhook_failures_finish_subscription_and_allow_get_put_reenable(
 def test_webhook_revision_preserves_metadata_credentials_and_membership_order(
     api,
 ) -> None:
+    """bbc-id: semantic.webhooks.api_key_header_sent"""
     webhook = api.register(track_ids=[test_api.TRACK_ID, str(uuid4())])
     path = "/service/webhooks/" + webhook["id"]
     api.send("POST", api.events, test_api.event())
