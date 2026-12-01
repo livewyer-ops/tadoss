@@ -31,7 +31,7 @@ task dev:db
 TADOSS_DEV=true uv run --project src tadoss migrate
 ```
 
-For data you need to keep, preserve the previous build and its database backup first. Export the required records with that build and import them into a separate, freshly initialised database. For external or retained databases, use the database owner's backup and recreation process; changing the migration ledger does not convert the schema. See [backup and recovery](../how-to/backup-recovery.md).
+For data you need to keep, preserve the previous build and its database backup first. Export the required records with that build and import them into a separate, freshly initialised database. For external or retained databases, use the database owner's backup and recreation process; changing the migration ledger does not convert the schema. See [backup and recovery](../operations/backup-recovery.md).
 
 ## Kubernetes
 
@@ -57,4 +57,4 @@ This development setup exports `KUBECONFIG`, `TADOSS_URL`,
 `access_token` query parameter. Supply `API_URL=https://<ingress-host>:18443`
 for access through this Kind host port and trust the cluster certificate.
 Retrieve credentials again after switching instances or rotating them.
-Shared deployments can use [OAuth2 and Authentik](../how-to/authentication.md).
+Shared deployments can use [OAuth2 and Authentik](../operations/authentication.md).

@@ -27,7 +27,7 @@ Certificates requested through `clusterIssuer` default to subject organization `
 
 Multi-server defaults to two API and worker replicas and three database instances. Other profiles default to one each. Network policies default on for multi-server; their enforcement requires a compatible CNI. Default egress permits DNS, PostgreSQL and HTTP(S); tighten destination rules for your installation.
 
-Multi-server managed databases default to required synchronous replication with one standby and failover quorum, and required node anti-affinity. The checked-in multi-server environment additionally enables HPA, pooling and monitoring, and sets larger explicit resource allocations. See the [reference settings and connection budget](../how-to/high-load.md); the generic workload defaults below still apply when no resources are supplied.
+Multi-server managed databases default to required synchronous replication with one standby and failover quorum, and required node anti-affinity. The checked-in multi-server environment additionally enables HPA, pooling and monitoring, and sets larger explicit resource allocations. See the [reference settings and connection budget](../operations/high-load.md); the generic workload defaults below still apply when no resources are supplied.
 
 ## Runtime settings
 
@@ -101,7 +101,7 @@ JWT verification requires `exp`, `sub`, `iss` and `aud`; the nonempty `sub` is t
 | `MonitoringReady` | Integration resources configured; actual scrape discovery is checked by qualification; missing APIs do not stop the serving API |
 | `BackupPolicyReady` | CNPG has reported a successful backup; `NotConfigured` when disabled; absent for external databases |
 
-Missing token, Basic or workload Secret inputs appear as `TokenSecretMissing`, `TokenSecretInvalid`, `BasicSecretInvalid` or `ReferencedSecretMissing` on `Ready`. Conditions are reconciliation progress; backup readiness does not gate the API becoming Ready. See [operations](../how-to/operations.md) for recovery actions.
+Missing token, Basic or workload Secret inputs appear as `TokenSecretMissing`, `TokenSecretInvalid`, `BasicSecretInvalid` or `ReferencedSecretMissing` on `Ready`. Conditions are reconciliation progress; backup readiness does not gate the API becoming Ready. See [operations](../operations/operations.md) for recovery actions.
 
 ## Database TLS and worker limits
 

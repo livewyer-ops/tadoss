@@ -35,7 +35,7 @@ Chainsaw uses native assertions and bindings for Kubernetes polling, certificate
 
 ## Performance qualification
 
-For deployed multi-server tests, monitoring setup, open arrival-rate workloads and failover ledgers, use the [high-load qualification guide](../how-to/high-load.md). `task test:cluster` requires a disposable namespace and verifies HTTPS/OAuth and actual Prometheus discovery before exercising it.
+For deployed multi-server tests, monitoring setup, open arrival-rate workloads and failover ledgers, use the [high-load qualification guide](../operations/high-load.md). `task test:cluster` requires a disposable namespace and verifies HTTPS/OAuth and actual Prometheus discovery before exercising it.
 
 Run `task test:performance -- --worker` to benchmark a separate API process against a temporary PostgreSQL schema. The harness creates a local RSA/JWKS issuer and uses bearer tokens; `--worker` also starts a worker and webhook receiver. Child processes stop before the temporary schema is removed, including on failure. `TADOSS_TEST_DATABASE` selects the test database. The harness never targets an existing API deployment.
 
