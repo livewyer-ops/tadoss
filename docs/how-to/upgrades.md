@@ -20,7 +20,7 @@ kubectl -n archive get tadoss archive \
 task env:status ENV=production KUBECONFIG=/path/to/cluster.yaml
 ```
 
-Take a backup with the installed release. With [managed backups](backup-recovery.md#managed-database-backups) configured, confirm `BackupPolicyReady` is true, then request an on-demand CNPG backup of the instance database, named `<instance>-db`:
+Take a backup with the installed release. With [managed backups](backup-recovery.md#managed-database-backups) configured, request an on-demand CNPG backup of the instance database, named `<instance>-db`, and wait for it to complete. `BackupPolicyReady` only becomes true after the first successful backup, so a recently configured schedule may not have reported one yet.
 
 ```sh
 kubectl -n archive apply -f - <<'EOF'
@@ -38,11 +38,11 @@ kubectl -n archive wait backup/archive-pre-0-1-0 \
 
 For an external database, ask its owner for a backup. Record the installed release and its operator and runtime image references; recovering this backup requires the same builds.
 
-Schedule a maintenance window when the changelog lists schema changes. The operator runs the schema Job before rolling the API and worker.
+Schedule a maintenance window. Upgrading the platform and operator can restart the database Pods, for example when the CNPG version changes, and a single-instance database is unavailable while its Pod restarts. When the changelog lists schema changes, the operator also runs the schema Job before rolling the API and worker.
 
 ## Upgrade the platform and operator
 
-Platform chart pins, the operator overlay and environment layout come from the target release's source revision. Update your environment from that revision and keep your own values. For a [digest-pinned release overlay](../../deploy/README.md#install-a-digest-pinned-release), verify the target release's `install.yaml` and replace `operator/install.yaml` with it.
+Platform chart pins, the operator overlay and environment layout come from the target release's source revision. Update your environment from that revision and keep your own values. When the operator overlay pins an image with `kustomize edit set image`, set it to the target release's operator image; otherwise the previous operator keeps running. For a [digest-pinned release overlay](../../deploy/README.md#install-a-digest-pinned-release), verify the target release's `install.yaml` and replace `operator/install.yaml` with it.
 
 Leave every instance's `spec.version` unchanged, review the differences, then apply:
 
@@ -52,7 +52,16 @@ task env:apply ENV=production KUBECONFIG=/path/to/cluster.yaml
 task env:wait ENV=production KUBECONFIG=/path/to/cluster.yaml
 ```
 
-`env:apply` checks platform ownership, syncs Helmfile, applies the operator and waits for its rollout and CRD before applying instances. The new operator retains earlier supported catalogue entries, so instances stay on their installed release. Workloads may still roll when the operator renders them differently. Confirm every instance is Ready before continuing.
+`env:apply` checks platform ownership, syncs Helmfile, applies the operator and waits for its rollout and CRD before applying instances. The new operator retains earlier supported catalogue entries, so instances stay on their installed release. It may still re-run the schema Job and roll the API and worker on the installed release's images. Confirm every instance is Ready before continuing.
+
+The ownership check only manages Helm releases whose latest revision has the description `TADOSS-platform`, and stops on any other selected release. Releases installed by 0.1.0-rc2 or earlier have no marker. After reviewing `env:diff`, sync them once directly; Helmfile records the marker, and `env:apply` then proceeds:
+
+```sh
+helmfile --kubeconfig /path/to/cluster.yaml --file deploy/platform/helmfile.yaml.gotmpl \
+  --state-values-file deploy/environments/production/platform-values.yaml sync
+```
+
+To keep a release that another team manages instead, set its `platform.*.enabled: false`.
 
 ## Upgrade each instance
 
