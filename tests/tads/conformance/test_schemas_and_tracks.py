@@ -369,6 +369,7 @@ def test_collection_cursor_survives_anchor_deletion(api) -> None:
 
 
 def test_track_timerange_is_managed_internally(api) -> None:
+    """bbc-id: semantic.tracks.timerange_ignored_on_put"""
     api.send("POST", api.events, event("[0:0_1:0)"))
     track = api.send("GET", f"/tracks/{TRACK_ID}").json()
     api.send(

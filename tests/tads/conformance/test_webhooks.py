@@ -298,6 +298,10 @@ def test_notification_selection_preserves_optional_filters_and_revisions(
 def test_events_deleted_timerange_only_covers_complete_deletions(
     api, params, expected
 ) -> None:
+    """bbc-id: semantic.webhooks.events_deleted_timerange_only_when_complete
+    bbc-id: semantic.webhooks.events_deleted_timerange_start
+    bbc-id: semantic.webhooks.events_deleted_timerange_end
+    """
     api.register(events=["tracks/events_deleted"])
     identifiers = {name: str(uuid4()) for name in ("first", "second", "third")}
     api.send(
