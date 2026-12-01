@@ -15,10 +15,18 @@
   },
   {
     "version": "0.1.0-rc3",
-    "apiImage": "livewyer/tadoss-api:0.1.0-rc3",
+    "apiImage": "livewyer/tadoss-api@sha256:6ee252bcbf0412f7cd21de0e1ef8b0db5659b97eb2b204cedb0484a2f2358997",
     "schemaTarget": "0001_baseline",
     "upgradeFrom": [
       "0.1.0-rc2"
+    ]
+  },
+  {
+    "version": "0.1.0-rc4",
+    "apiImage": "livewyer/tadoss-api:0.1.0-rc4",
+    "schemaTarget": "0001_baseline",
+    "upgradeFrom": [
+      "0.1.0-rc3"
     ]
   }
 ]

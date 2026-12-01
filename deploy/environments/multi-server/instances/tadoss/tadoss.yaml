@@ -4,7 +4,7 @@ metadata:
   name: tadoss
   namespace: tads
 spec:
-  version: 0.1.0-rc3
+  version: 0.1.0-rc4
   api:
     autoscaling:
       enabled: true
