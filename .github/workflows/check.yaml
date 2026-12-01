@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
   workflow_dispatch:
   workflow_call:
 permissions:
@@ -51,9 +52,34 @@ jobs:
             reports/go-coverage.*
             reports/performance/*.json
           if-no-files-found: warn
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      kind: ${{ steps.filter.outputs.kind }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: filter
+        name: Skip Kind for documentation-only pull requests
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ -z "$BASE" ] || git diff --name-only "$BASE...$HEAD" | grep -qvE '\.md$|^docs/'; then
+            echo kind=true >> "$GITHUB_OUTPUT"
+          else
+            echo kind=false >> "$GITHUB_OUTPUT"
+          fi
   kind:
+    needs: changes
+    if: needs.changes.outputs.kind == 'true'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
+    env:
+      # Pull requests run smoke-tier Chainsaw tests; the ci/full-operator-e2e label, main and releases run the full suite.
+      SUITE: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci/full-operator-e2e') && 'smoke' || 'full' }}
     strategy:
       fail-fast: false
       matrix:
@@ -73,7 +99,7 @@ jobs:
           # Each Kind node stores its own PostgreSQL and platform images.
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet
           df -h /
-      - run: task kind:test PROFILE=${{ matrix.profile }}
+      - run: task kind:test PROFILE=${{ matrix.profile }} SUITE="$SUITE"
       - name: Capture restricted diagnostics
         if: failure()
         run: uv run --project src python scripts/support_bundle.py --kubeconfig .local/tadoss.kubeconfig --namespace tads --output reports/support.json

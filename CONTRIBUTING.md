@@ -9,7 +9,7 @@ task setup
 task check
 ```
 
-Use `task operator:generate` after CRD or RBAC changes. Test runtime changes with PostgreSQL; deployment changes also need `task kind:test` on the affected profiles. Never commit credentials, local kubeconfigs or generated support reports. Pull requests should state the problem, resulting behaviour, checks run and remaining limits.
+Use `task operator:generate` after CRD or RBAC changes. Test runtime changes with PostgreSQL; deployment changes also need `task kind:test` on the affected profiles. Pull request CI runs smoke-tier Chainsaw tests; add the `ci/full-operator-e2e` label to run the full suite before merging operator or deployment changes. Never commit credentials, local kubeconfigs or generated support reports. Pull requests should state the problem, resulting behaviour, checks run and remaining limits.
 
 Use `task lint:fmt` for Python and Go formatting. `task check` includes type checking, coverage reporting, race-enabled operator tests, format checks and manifest validation. See [testing and qualification](docs/development/testing.md) for focused commands and report locations.
 
