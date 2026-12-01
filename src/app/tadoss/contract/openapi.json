@@ -2398,7 +2398,7 @@
               "application/json": {
                 "example": true,
                 "schema": {
-                  "description": "If set to 'false', Service Implementations MUST reject client requests to create overlapping Track Events within the Track. This includes modifying existing Track Events such that they overlap. A request to change this value to 'true' MUST be rejected with a `400` error if overlapping Track Events already exist in the Track.",
+                  "description": "If set to 'false', Service Implementations MUST reject client requests to create overlapping Track Events within the Track. This includes modifying existing Track Events such that they overlap. A request to change this value to 'false' MUST be rejected with a `400` error if overlapping Track Events already exist in the Track.",
                   "type": "boolean",
                   "default": true
                 }
@@ -2422,7 +2422,7 @@
             "application/json": {
               "example": true,
               "schema": {
-                "description": "If set to 'false', Service Implementations MUST reject client requests to create overlapping Track Events within the Track. This includes modifying existing Track Events such that they overlap. A request to change this value to 'true' MUST be rejected with a `400` error if overlapping Track Events already exist in the Track.",
+                "description": "If set to 'false', Service Implementations MUST reject client requests to create overlapping Track Events within the Track. This includes modifying existing Track Events such that they overlap. A request to change this value to 'false' MUST be rejected with a `400` error if overlapping Track Events already exist in the Track.",
                 "type": "boolean",
                 "default": true
               }
@@ -2435,7 +2435,7 @@
             "description": "No content. The Track `allow_overlaps` has been set with the given value."
           },
           "400": {
-            "description": "Bad request. Invalid Track `allow_overlaps` value. If setting `allow_overlaps` to true, this will only be permitted if the Track does not own any Track Events with overlapping `timerange` values."
+            "description": "Bad request. Invalid Track `allow_overlaps` value. If setting `allow_overlaps` to false, this will only be permitted if the Track does not own any Track Events with overlapping `timerange` values."
           },
           "403": {
             "description": "Forbidden. You do not have permission to modify the `allow_overlaps` property. The Track could be marked read-only."
@@ -4001,7 +4001,7 @@
             "default": false
           },
           "allow_overlaps": {
-            "description": "If set to 'false', Service Implementations MUST reject client requests to create overlapping Track Events within the Track. This includes modifying existing Track Events such that they overlap. A request to change this value to 'true' MUST be rejected with a `400` error if overlapping Track Events already exist in the Track.",
+            "description": "If set to 'false', Service Implementations MUST reject client requests to create overlapping Track Events within the Track. This includes modifying existing Track Events such that they overlap. A request to change this value to 'false' MUST be rejected with a `400` error if overlapping Track Events already exist in the Track.",
             "type": "boolean",
             "default": true
           },
@@ -4277,5 +4277,5 @@
       "description": "Resource for monitoring long running deletion of Tracks and Track Events.\n"
     }
   ],
-  "x-upstream-revision": "d2b90e52d54db947f4c8ddab571538ed18ab3052"
+  "x-upstream-revision": "8ebbd06941341b13912a75d367ba375919cb22f6"
 }
