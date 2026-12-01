@@ -42,6 +42,13 @@ Multi-server managed databases default to required synchronous replication with 
 | `TADOSS_API_TOKEN` | Query token authentication |
 | `TADOSS_BASIC_AUTH_USERNAME`, `TADOSS_BASIC_AUTH_PASSWORD` | Username defaults to `tadoss`; password enables Basic |
 | `TADOSS_OAUTH2_ISSUER`, `TADOSS_OAUTH2_AUDIENCE`, `TADOSS_OAUTH2_JWKS_URI` | All required to enable JWT bearer verification |
+| `TADOSS_OAUTH2_ALGORITHMS` | `RS256`; comma-separated asymmetric algorithms only |
+| `TADOSS_OAUTH2_READ_SCOPE`, `_WRITE_SCOPE`, `_DELETE_SCOPE`, `_ADMIN_SCOPE` | `tads-api/read`, `tads-api/write`, `tads-api/delete`, `tads-api/admin` |
+| `TADOSS_HOST`, `TADOSS_PORT` | `127.0.0.1` / 8000; the host also binds the worker health port |
+| `TADOSS_DOCS` | true; false removes `/docs` and `/redoc` |
+| `TADOSS_MIGRATE_TIMEOUT` | 300 seconds for `tadoss migrate` |
+| `TADOSS_SCHEMA_TARGET` | The release schema target; any other value is rejected |
+| `TADOSS_LOG_LEVEL`, `TADOSS_LOG_FORMAT` | `info` / `json`; format may be `text` |
 | `TADOSS_POOL_MIN_SIZE`, `TADOSS_POOL_MAX_SIZE` | 1 / 10 per process |
 | `TADOSS_POOL_TIMEOUT` | 30 seconds for request admission and for acquiring a database connection |
 | `TADOSS_MAX_INFLIGHT_REQUESTS` | 100 per API process; excess requests receive 503 with `Retry-After: 1` before authentication or body buffering |
@@ -50,7 +57,6 @@ Multi-server managed databases default to required synchronous replication with 
 | `TADOSS_DELETE_BATCH_SIZE`, `TADOSS_DELETE_SYNC_SECONDS` | 1000 / 1 second before deferred work |
 | `TADOSS_WORKER_LEASE_SECONDS` | 60 seconds |
 | `TADOSS_WORKER_QUEUE_RETENTION_SECONDS` | 604800; zero disables terminal-job expiry |
-| `TADOSS_WEBHOOK_MAX_ATTEMPTS` | 5 |
 | `TADOSS_WEBHOOK_ALLOWED_HOSTS` | Empty; explicit comma-separated private destination exceptions |
 | `TADOSS_DEV` | false; true permits local anonymous access and a local database default |
 
