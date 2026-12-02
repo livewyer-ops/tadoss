@@ -49,6 +49,19 @@ The order is:
 2. Apply the TADOSS platform with the shared releases disabled.
 3. Install the TADOSS operator and apply its instances.
 
+## By TAMOSS profile
+
+The platform settings above apply to every profile of either project. The TADOSS profile sets only instance replicas and database instances, so it does not change how the two share a cluster. The TAMOSS profile decides the issuer name and whether a shared identity provider exists:
+
+| TAMOSS profile | `ClusterIssuer` | Shared Authentik | TADOSS profile |
+| --- | --- | --- | --- |
+| `single-server` | `tamoss-selfsigned` | Yes | `single-server` |
+| `multi-server` | `tamoss-selfsigned` | Yes | `multi-server`, with Metrics Server enabled for the HPA |
+| `edge` | `tamoss-edge-selfsigned` | No; keep the query token or run `task auth:apply` | `single-server` |
+| Any, with `tls.mode: public` | `tamoss-public`, or the platform's `tls.issuerName` | As above | As above |
+
+The TADOSS multi-server profile needs at least three nodes for its PostgreSQL instances, whichever TAMOSS profile shares the cluster. The TAMOSS edge profile targets a single ARM64 K3s node; TADOSS publishes ARM64 images, and runs there as `single-server`.
+
 ## Route and secure TADOSS
 
 Both instances use the shared Traefik ingress class. Give TADOSS its own hostname, and use TAMOSS's `ClusterIssuer`, because TADOSS creates no issuer when `tls.mode` is `existing`:
@@ -58,14 +71,14 @@ spec:
   ingress:
     host: tads.example.com
     className: traefik
-    clusterIssuer: tamoss-public
+    clusterIssuer: tamoss-selfsigned
 ```
 
-`tamoss-public` is the issuer TAMOSS creates with `tls.mode: public`; use the platform's `tls.issuerName` if it differs. To manage certificates outside cert-manager, set `tlsSecretName` to a certificate Secret in the instance namespace instead.
+Use the issuer for the TAMOSS profile from the [table above](#by-tamoss-profile). To manage certificates outside cert-manager, set `tlsSecretName` to a certificate Secret in the instance namespace instead.
 
 ## Share the identity provider
 
-TADOSS accepts any OAuth2 issuer that signs asymmetric JWTs, so TAMOSS's Authentik can authenticate both services. TAMOSS creates its own Authentik clients from blueprints; TADOSS does not, so its client is added separately:
+TADOSS accepts any OAuth2 issuer that signs asymmetric JWTs, so TAMOSS's Authentik can authenticate both services. TADOSS fetches the JWKS over HTTPS and verifies the certificate against its image's system CA store, and `spec.auth.oauth2` has no CA field. Serve Authentik's hostname with a publicly trusted certificate, such as one from `tls.mode: public`; the self-signed default of every TAMOSS profile fails verification. TAMOSS creates its own Authentik clients from blueprints; TADOSS does not, so its client is added separately:
 
 1. In the shared Authentik, create an OAuth2 provider and application for TADOSS with the `tads-api/read`, `tads-api/write`, `tads-api/delete`, and `tads-api/admin` scopes.
 2. Create the client-credentials Secret in the TADOSS instance namespace.
