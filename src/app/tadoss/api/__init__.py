@@ -101,10 +101,14 @@ def create_app(
     settings = settings or Settings.load(database=database, api_token=token, dev=dev)
     database = settings.database_url()
     authentication = Authentication(settings)
-    if settings.dev and not (
-        settings.api_token or settings.basic_auth_password or settings.oauth2_issuer
-    ):
-        logger.warning("Authentication disabled in development mode")
+    if settings.dev:
+        if settings.api_token or settings.basic_auth_password or settings.oauth2_issuer:
+            logger.warning(
+                "Development mode admits requests without credentials as an "
+                "administrator, although authentication is configured"
+            )
+        else:
+            logger.warning("Authentication disabled in development mode")
     pool = store.create_pool(
         database,
         min_size=settings.pool_min_size,

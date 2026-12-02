@@ -115,8 +115,8 @@ func TestReconcileManagedInstance(t *testing.T) {
 		job = jobs.Items[0]
 		return true
 	})
-	if env := job.Spec.Template.Spec.Containers[0].Env; len(env) != 3 || env[0].ValueFrom.SecretKeyRef.Name != "demo-db-app" || env[1].Value != "/etc/tadoss/database-ca/ca.pem" || env[2].Value != "0001_baseline" {
-		t.Fatalf("schema job must receive database URI, CA and selected schema target: %+v", env)
+	if env := job.Spec.Template.Spec.Containers[0].Env; len(env) != 4 || env[0].ValueFrom.SecretKeyRef.Name != "demo-db-app" || env[1].Value != "/etc/tadoss/database-ca/ca.pem" || env[2].Value != "0001_baseline" || env[3].Name != "TADOSS_DEV" || env[3].Value != "false" {
+		t.Fatalf("schema job must receive database URI, CA, selected schema target and pinned development mode: %+v", env)
 	}
 	setStatus(t, &job, func() {
 		now := metav1.Now()

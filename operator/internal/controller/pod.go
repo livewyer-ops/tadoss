@@ -92,6 +92,9 @@ func pod(t *tadossv1.Tadoss, databaseSecret, tokenSecret string) corev1.PodTempl
 	if t.Status.Resolved.SchemaTarget != "" {
 		container.Env = append(container.Env, corev1.EnvVar{Name: "TADOSS_SCHEMA_TARGET", Value: t.Status.Resolved.SchemaTarget})
 	}
+	// Development mode admits unauthenticated requests as an administrator. Pin it
+	// off before applyWorkload reserves managed names; explicit env beats envFrom.
+	container.Env = append(container.Env, corev1.EnvVar{Name: "TADOSS_DEV", Value: "false"})
 	applyWorkload(&template, t.Spec.API.WorkloadSpec)
 	return template
 

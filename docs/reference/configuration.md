@@ -58,7 +58,7 @@ Multi-server managed databases default to required synchronous replication with 
 | `TADOSS_WORKER_LEASE_SECONDS` | 60 seconds |
 | `TADOSS_WORKER_QUEUE_RETENTION_SECONDS` | 604800; zero disables terminal-job expiry |
 | `TADOSS_WEBHOOK_ALLOWED_HOSTS` | Empty; explicit comma-separated private destination exceptions |
-| `TADOSS_DEV` | false; true permits local anonymous access and a local database default |
+| `TADOSS_DEV` | false; true admits requests without credentials as an administrator, even when authentication is configured, and enables a local database default. For local development only; the operator always sets it to false, and `env` or `envFrom` cannot override it |
 
 Typed Kubernetes fields own their corresponding environment variables. Secret and CA object revisions trigger workload rollouts. Configure the same worker settings on API and worker when changing queue behaviour. PostgreSQL JSONB cannot store NUL or lone surrogate characters; writes reject them with a client error, independently for each event in a batch.
 

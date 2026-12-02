@@ -157,6 +157,18 @@ def test_unhandled_error_keeps_request_id(api) -> None:
     validate(response.json(), contract_schema("error"))
 
 
+@pytest.mark.tadoss_security
+def test_dev_mode_with_authentication_is_announced(api, caplog) -> None:
+    with caplog.at_level("WARNING", logger="tadoss"):
+        app = create_app(api.database, token="test-secret", dev=True)
+    assert any(
+        "requests without credentials as an administrator" in message
+        for message in caplog.messages
+    )
+    with TestClient(app) as client:
+        assert client.get("/tracks").status_code == 200
+
+
 def test_dev_mode_gate(api, caplog) -> None:
     with caplog.at_level("INFO", logger="tadoss"):
         app = create_app(api.database, token="", dev=True)
