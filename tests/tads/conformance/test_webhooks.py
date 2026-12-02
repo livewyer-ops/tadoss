@@ -326,3 +326,18 @@ def test_events_deleted_timerange_only_covers_complete_deletions(
         pass
     assert len(received) == 1
     assert received[0].get("timerange") == expected
+
+
+def test_errored_webhook_cannot_be_disabled(api) -> None:
+    """bbc-id: semantic.webhooks.error_to_disabled_rejected"""
+    settings = replace(api.app.state.settings, webhook_max_attempts=1)
+    webhook = api.register()
+    path = "/service/webhooks/" + webhook["id"]
+    api.send("POST", api.events, test_api.event())
+    worker.run_once(api.app.state.pool, settings, Mock(return_value=503))
+    errored = api.send("GET", path).json()
+    assert errored["status"] == "error"
+    api.send("PUT", path, {**errored, "status": "disabled"}, status=400)
+    assert api.send("GET", path).json()["status"] == "error"
+    api.send("PUT", path, {**errored, "status": "created"}, status=200)
+    api.send("PUT", path, {**errored, "status": "disabled"}, status=200)

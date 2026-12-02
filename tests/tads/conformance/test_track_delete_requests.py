@@ -189,3 +189,19 @@ def test_timerange_to_delete_only_when_every_contained_event_is_deleted(
         assert request.get("timerange_to_delete") == expected
         if expected is None:
             assert "timerange_remaining" not in request
+
+
+def test_delete_request_created_by_defaults_to_the_principal(api) -> None:
+    """bbc-id: semantic.deletion.created_by_default"""
+    api.app.state.settings = replace(api.app.state.settings, delete_batch_size=1)
+    api.send("POST", api.events, [test_api.event(), test_api.event()])
+    request = api.send(
+        "DELETE",
+        api.events,
+        headers={"Authorization": ""},
+        params={"access_token": "test-secret"},
+        status=202,
+    ).json()
+    assert request["created_by"] == "api-token"
+    progress = api.send("GET", "/track-delete-requests/" + request["id"]).json()
+    assert progress["created_by"] == "api-token"
