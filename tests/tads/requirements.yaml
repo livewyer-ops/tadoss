@@ -143,18 +143,14 @@
   binds: server
   text: Service Implementations SHOULD set suitable default values for `created_by` based
     on the principal accessing the systems.
-  untested: Implemented by `save_schema`, but no test asserts it.
 - id: semantic.schemas.updated_by_default
   binds: server
   text: Service Implementations SHOULD set suitable default values for `updated_by` based
     on the principal accessing the system.
-  untested: Implemented by `save_schema`, but no test asserts it.
 - id: semantic.records.managed_timestamps_ignored_on_put
   binds: server
   text: Service Implementations SHOULD ignore this if given in a PUT request, and instead
     manage it internally
-  untested: Implemented by `save_schema` and `save_track`, but no test sends different values
-    on PUT.
 - id: semantic.deletion.timerange_to_delete_only_when_complete
   binds: server
   text: This property MUST only be present if all the Track Events (from the specified Track)
@@ -166,7 +162,6 @@
   binds: server
   text: Service Implementations SHOULD set suitable default values for `created_by` based
     on the principal accessing the system.
-  untested: Implemented by `request_delete`, but no test asserts it.
 - id: semantic.events.positive_duration_inclusive_exclusive
   binds: client
   text: For Track Events with a duration of greater than zero, timerange start SHOULD be inclusive
@@ -176,13 +171,11 @@
   text: Service Implementations SHOULD set suitable default values for `created_by` based
     on the principal accessing the system, and MAY permit clients to edit the value, subject
     to suitable permissions-based limitations.
-  untested: Implemented by `save_track`, but no test asserts it.
 - id: semantic.tracks.updated_by_default
   binds: server
   text: Service Implementations SHOULD set suitable default values for `updated_by` based
     on the principal accessing the system, and MAY permit clients to edit the value, subject
     to suitable permissions-based limitations.
-  untested: Implemented by `save_track`, but no test asserts it.
 - id: semantic.tracks.metadata_version_default
   binds: server
   text: Service Implementations SHOULD set suitable default values for `metadata_version`
@@ -200,7 +193,6 @@
   binds: server
   text: To support this, Service Implementations SHOULD always accept the setting of `metadata_version`
     by the client on initial Track creation.
-  untested: Implemented by `save_track`, but no test creates a Track with a `metadata_version`.
 - id: semantic.tracks.metadata_version_updated_by_child_endpoints
   binds: server
   text: Service Implementations SHOULD update this field where metadata is updated via child
@@ -237,4 +229,3 @@
 - id: semantic.webhooks.error_to_disabled_rejected
   binds: server
   text: Attempting to transition an `error` status to `disabled` SHOULD be rejected.
-  untested: Implemented by `webhook_save`, but no test attempts the transition.

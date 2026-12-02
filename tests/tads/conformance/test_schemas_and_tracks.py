@@ -379,3 +379,58 @@ def test_track_timerange_is_managed_internally(api) -> None:
         "GET", f"/tracks/{TRACK_ID}", params={"include_timerange": "true"}
     ).json()
     assert stored["timerange"] == "[0:0_1:0)"
+
+
+def test_audit_fields_default_to_the_principal(api) -> None:
+    """bbc-id: semantic.schemas.created_by_default
+    bbc-id: semantic.schemas.updated_by_default
+    bbc-id: semantic.tracks.created_by_default
+    bbc-id: semantic.tracks.updated_by_default
+    """
+    token = {
+        "headers": {"Authorization": ""},
+        "params": {"access_token": "test-secret"},
+    }
+    for path in (f"/schemas/{SCHEMA_ID}", f"/tracks/{TRACK_ID}"):
+        created = api.send("GET", path).json()
+        assert (created["created_by"], created["updated_by"]) == ("tadoss", "tadoss")
+        api.send("PUT", path + "/label", "Changed", status=204, **token)
+        changed = api.send("GET", path).json()
+        assert (changed["created_by"], changed["updated_by"]) == ("tadoss", "api-token")
+
+
+def test_managed_timestamps_ignore_put_values(api) -> None:
+    """bbc-id: semantic.records.managed_timestamps_ignored_on_put"""
+    stale = "2000-01-01T00:00:00Z"
+    sid = str(uuid4())
+    body = {"id": sid, "schema": {}, "created": stale, "updated": stale}
+    api.send("PUT", f"/schemas/{sid}", body, status=201)
+    schema = api.send("GET", f"/schemas/{sid}").json()
+    assert stale not in (schema["created"], schema["updated"])
+    api.send("PUT", f"/schemas/{sid}", {**schema, **body, "label": "x"}, status=204)
+    changed = api.send("GET", f"/schemas/{sid}").json()
+    assert changed["created"] == schema["created"]
+    assert changed["updated"] != stale
+    managed = ("created", "metadata_updated", "events_updated")
+    track = api.send("GET", f"/tracks/{TRACK_ID}").json()
+    api.send(
+        "PUT",
+        f"/tracks/{TRACK_ID}",
+        {**track, **dict.fromkeys(managed, stale)},
+        status=204,
+    )
+    after = api.send("GET", f"/tracks/{TRACK_ID}").json()
+    assert {key: after[key] for key in managed} == {key: track[key] for key in managed}
+
+
+def test_metadata_version_is_accepted_on_track_creation(api) -> None:
+    """bbc-id: semantic.tracks.metadata_version_accepted_on_create"""
+    tid = str(uuid4())
+    version = "transferred-from-another-instance"
+    api.send(
+        "PUT",
+        f"/tracks/{tid}",
+        {**api.track, "id": tid, "metadata_version": version},
+        status=201,
+    )
+    assert api.send("GET", f"/tracks/{tid}").json()["metadata_version"] == version
