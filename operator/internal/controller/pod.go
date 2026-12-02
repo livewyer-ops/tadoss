@@ -70,8 +70,13 @@ func pod(t *tadossv1.Tadoss, databaseSecret, tokenSecret string) corev1.PodTempl
 	container.Env = append(container.Env, corev1.EnvVar{Name: "TADOSS_HOST", Value: "0.0.0.0"})
 	if t.Spec.Auth.BasicSecret != "" {
 		container.Env = append(container.Env, secretKeyEnv("TADOSS_BASIC_AUTH_USERNAME", t.Spec.Auth.BasicSecret, "username"), secretKeyEnv("TADOSS_BASIC_AUTH_PASSWORD", t.Spec.Auth.BasicSecret, "password"))
+	} else {
+		container.Env = append(container.Env, blankEnv("TADOSS_BASIC_AUTH_PASSWORD")...)
 	}
 	oauth := t.Spec.Auth.OAuth2
+	if oauth.Issuer == "" {
+		container.Env = append(container.Env, blankEnv("TADOSS_OAUTH2_ISSUER")...)
+	}
 	values := map[string]string{"TADOSS_OAUTH2_ISSUER": oauth.Issuer, "TADOSS_OAUTH2_AUDIENCE": oauth.Audience, "TADOSS_OAUTH2_JWKS_URI": oauth.JWKSURI, "TADOSS_OAUTH2_ALGORITHMS": strings.Join(oauth.Algorithms, ","), "TADOSS_OAUTH2_READ_SCOPE": oauth.ReadScope, "TADOSS_OAUTH2_WRITE_SCOPE": oauth.WriteScope, "TADOSS_OAUTH2_DELETE_SCOPE": oauth.DeleteScope, "TADOSS_OAUTH2_ADMIN_SCOPE": oauth.AdminScope}
 	for _, key := range sortedEnv(values) {
 		if values[key] != "" {
@@ -88,13 +93,25 @@ func pod(t *tadossv1.Tadoss, databaseSecret, tokenSecret string) corev1.PodTempl
 		template.Spec.Volumes = append(template.Spec.Volumes, corev1.Volume{Name: "database-ca", VolumeSource: *caVolume})
 		container.VolumeMounts = append(container.VolumeMounts, corev1.VolumeMount{Name: "database-ca", MountPath: "/etc/tadoss/database-ca", ReadOnly: true})
 		container.Env = append(container.Env, corev1.EnvVar{Name: "TADOSS_DATABASE_SSL_ROOT_CERT", Value: "/etc/tadoss/database-ca/ca.pem"})
+	} else {
+		container.Env = append(container.Env, blankEnv("TADOSS_DATABASE_SSL_ROOT_CERT")...)
 	}
 	if t.Status.Resolved.SchemaTarget != "" {
 		container.Env = append(container.Env, corev1.EnvVar{Name: "TADOSS_SCHEMA_TARGET", Value: t.Status.Resolved.SchemaTarget})
 	}
+	// Development mode admits unauthenticated requests as an administrator. Pin it
+	// off before applyWorkload reserves managed names; explicit env beats envFrom.
+	container.Env = append(container.Env, corev1.EnvVar{Name: "TADOSS_DEV", Value: "false"})
 	applyWorkload(&template, t.Spec.API.WorkloadSpec)
 	return template
 
+}
+
+// blankEnv reserves the variable that switches a feature on, and its _FILE
+// form, so neither workload env nor envFrom can enable a feature the typed
+// fields leave off. Blank equals the runtime default for each switch.
+func blankEnv(name string) []corev1.EnvVar {
+	return []corev1.EnvVar{{Name: name}, {Name: name + "_FILE"}}
 }
 
 func probe(path string, failures, period int32) *corev1.Probe {

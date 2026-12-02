@@ -60,8 +60,8 @@ func TestProfilesAndCredentialRollouts(t *testing.T) {
 		}
 	}
 	first := schemaJob(cr, "db", "database-v1")
-	if len(first.Spec.Template.Spec.Containers[0].Env) != 2 || first.Spec.Template.Spec.Containers[0].Env[0].Name != "TADOSS_DATABASE" {
-		t.Fatal("the schema Job must receive the database URI and CA")
+	if env := first.Spec.Template.Spec.Containers[0].Env; len(env) != 3 || env[0].Name != "TADOSS_DATABASE" || env[2].Name != "TADOSS_DEV" || env[2].Value != "false" {
+		t.Fatal("the schema Job must receive the database URI, CA and pinned development mode")
 	}
 	if objects := set.objects(); len(objects) != 3 || objects[0] != client.Object(set.Deployment) || objects[1] != client.Object(set.Service) {
 		t.Fatal("single-replica workloads must include API, Service and worker")
@@ -206,6 +206,59 @@ func TestNativeWorkloadAndRecoveryConfiguration(t *testing.T) {
 	cluster = databaseCluster(cr)
 	if cluster.Spec.Bootstrap.InitDB != nil || cluster.Spec.Bootstrap.Recovery.Source != "original-db" || len(cluster.Spec.ExternalClusters) != 1 {
 		t.Fatal("restore must use a separate recovery bootstrap")
+	}
+}
+
+func TestDevelopmentModeCannotBeEnabledThroughWorkloadEnv(t *testing.T) {
+	cr := instance()
+	cr.Status.Resolved.SchemaTarget = "0001_baseline"
+	fromConfigMap := []corev1.EnvFromSource{{ConfigMapRef: &corev1.ConfigMapEnvSource{LocalObjectReference: corev1.LocalObjectReference{Name: "copied-dev-env"}}}}
+	cr.Spec.API.Env = map[string]string{"TADOSS_DEV": "true"}
+	cr.Spec.API.EnvFrom = fromConfigMap
+	cr.Spec.Worker.Env = map[string]string{"TADOSS_DEV": "true"}
+	cr.Spec.Worker.EnvFrom = fromConfigMap
+	set := workloads(cr, "db", "token", "checksum")
+	containers := map[string]corev1.Container{
+		"api":    set.Deployment.Spec.Template.Spec.Containers[0],
+		"worker": set.Worker.Spec.Template.Spec.Containers[0],
+		"schema": schemaJob(cr, "db", "checksum").Spec.Template.Spec.Containers[0],
+	}
+	for name, container := range containers {
+		var values []string
+		for _, env := range container.Env {
+			if env.Name == "TADOSS_DEV" {
+				values = append(values, env.Value)
+			}
+		}
+		// An explicit env entry also takes precedence over envFrom.
+		if len(values) != 1 || values[0] != "false" {
+			t.Fatalf("%s container must pin TADOSS_DEV=false exactly once, got %q", name, values)
+		}
+	}
+}
+
+func TestUnconfiguredFeaturesCannotBeEnabledThroughWorkloadEnv(t *testing.T) {
+	cr := instance()
+	cr.Spec.Backends.DB.ProvidedBy = tadossv1.ProviderExternal
+	switches := []string{"TADOSS_BASIC_AUTH_PASSWORD", "TADOSS_OAUTH2_ISSUER", "TADOSS_DATABASE_SSL_ROOT_CERT"}
+	cr.Spec.API.Env = map[string]string{}
+	for _, name := range switches {
+		cr.Spec.API.Env[name] = "user"
+		cr.Spec.API.Env[name+"_FILE"] = "/user"
+	}
+	cr.Spec.API.EnvFrom = []corev1.EnvFromSource{{ConfigMapRef: &corev1.ConfigMapEnvSource{LocalObjectReference: corev1.LocalObjectReference{Name: "copied-env"}}}}
+	container := workloads(cr, "db", "token", "checksum").Deployment.Spec.Template.Spec.Containers[0]
+	got := map[string][]string{}
+	for _, env := range container.Env {
+		got[env.Name] = append(got[env.Name], env.Value)
+	}
+	for _, name := range switches {
+		for _, key := range []string{name, name + "_FILE"} {
+			// An explicit blank entry also takes precedence over envFrom.
+			if len(got[key]) != 1 || got[key][0] != "" {
+				t.Fatalf("%s must be pinned blank exactly once, got %q", key, got[key])
+			}
+		}
 	}
 }
 
