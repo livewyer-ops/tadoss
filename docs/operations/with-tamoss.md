@@ -41,13 +41,15 @@ tls:
   mode: existing
 ```
 
-`env:apply` refuses a pre-existing release it did not install, so a release left enabled by mistake stops the apply rather than replacing TAMOSS's copy. Disabled releases are left alone; TADOSS does not adopt, upgrade, or uninstall them. Upgrade shared releases from the TAMOSS platform, and check TADOSS against the new versions first: the multi-server reference needs the CNPG 1.30 synchronous replication and Pooler fields. See [fresh and shared platforms](high-load.md#fresh-and-shared-platforms) for monitoring labels and the full option list.
+`env:apply` refuses a pre-existing release it did not install, so a release left enabled by mistake stops the apply rather than replacing TAMOSS's copy. Disabled releases are left alone; TADOSS does not adopt, upgrade, or uninstall them. The cluster runs TAMOSS's pinned versions of the shared releases, not TADOSS's, and the two projects can pin different patch releases of the same chart. Upgrade shared releases from the TAMOSS platform, and check TADOSS against the new versions first: the multi-server reference needs the CNPG 1.30 synchronous replication and Pooler fields. See [fresh and shared platforms](high-load.md#fresh-and-shared-platforms) for monitoring labels and the full option list.
 
 The order is:
 
 1. Apply the TAMOSS platform.
 2. Apply the TADOSS platform with the shared releases disabled.
 3. Install the TADOSS operator and apply its instances.
+
+`task env:apply` runs all three TADOSS steps. With the single-server profile every TADOSS platform release is disabled, so Helmfile prints `err: no releases found that matches specified selector()`; the apply continues to the operator and instances.
 
 ## By TAMOSS profile
 
