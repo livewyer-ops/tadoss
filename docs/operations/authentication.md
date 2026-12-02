@@ -1,6 +1,8 @@
 # Authentication and secret rotation
 
-Use OAuth2 client credentials for a shared deployment. Bearer tokens are signed JWTs verified against the configured issuer, audience and JWKS URI. Development installations retain the generated query token by default; that opaque token authenticates through `?access_token=...`.
+Every installation enables a generated query token by default, including the single-server and multi-server references, so that a new instance is reachable before an identity provider exists. That opaque token authenticates through `?access_token=...` and grants full administrator access. TADOSS removes it from its access logs and paging `Link` headers, but proxies, load balancers and browser history outside TADOSS can still record URLs.
+
+Treat the query token as a bootstrap credential. For a shared deployment, configure OAuth2 client credentials as described below, then set `spec.auth.tokenEnabled: false`. Bearer tokens are signed JWTs verified against the configured issuer, audience and JWKS URI, and their scopes limit each client to the operations it needs.
 
 ## Configure OAuth2
 
@@ -24,7 +26,7 @@ spec:
       clientCredentialsSecret: tadoss-oauth-client
 ```
 
-Apply the instance and verify a bearer-authenticated API request. Then set `spec.auth.tokenEnabled: false` and apply again to disable query authentication. The operator retains the old token Secret for rollback, clears `status.tokenSecret`, and removes the token from API pods. Disabling query tokens requires OAuth2 or Basic authentication. Existing installations that omit `tokenEnabled` keep query authentication enabled.
+Apply the instance and verify a bearer-authenticated API request. Then set `spec.auth.tokenEnabled: false` and apply again to disable query authentication. The operator retains the old token Secret for rollback, clears `status.tokenSecret`, and removes the token from API pods. Disabling query tokens requires OAuth2 or Basic authentication. An instance that omits `tokenEnabled` keeps query authentication enabled.
 
 For an external issuer, create the referenced client-credentials Secret in the same namespace with UTF-8 keys `client_id`, `client_secret`, `token_endpoint` and `scopes` (space-separated). The credential task uses POST-body client authentication. This Secret is read by access tooling; the operator never mounts it into API or worker pods. TADOSS validates bearer JWTs without needing the client secret.
 
