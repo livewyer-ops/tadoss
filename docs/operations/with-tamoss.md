@@ -91,6 +91,24 @@ The issuer has the form `https://<auth-host>/application/o/<application-slug>/`.
 
 ## Network policy
 
+Network policy is on by default only for the TADOSS multi-server profile. On a shared cluster, enable it for single-server too: without it, any pod in the cluster, including TAMOSS's, can reach the worker's unauthenticated metrics on port 8001.
+
+```yaml
+spec:
+  networkPolicy:
+    enabled: true
+    api:
+      ingress:
+      - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: traefik}
+          podSelector:
+            matchLabels: {app.kubernetes.io/name: traefik}
+        ports: [{protocol: TCP, port: 8000}]
+```
+
+The default policy blocks worker ingress and leaves the API open to any pod on port 8000. The `api.ingress` rule above narrows the API to TAMOSS's Traefik, whose namespace and pod labels match the TAMOSS platform release. Add the monitoring namespace on port 8000 if Prometheus scrapes the API.
+
 With network policy enabled, TADOSS's default API egress permits HTTPS on port 443 to any destination, which reaches Authentik through its public hostname. A JWKS endpoint on another port needs an explicit egress rule; see [network policy](operations.md#network-policy). TADOSS needs no route to TAMOSS, because it never resolves TAMOSS references.
 
 ## Link TADOSS data to TAMOSS Sources
