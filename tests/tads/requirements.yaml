@@ -6,6 +6,8 @@
 # binds: whether the statement obliges the server or its clients.
 # untested: why a server requirement has no tagged test. Tests declare the
 # requirements they prove with `bbc-id: <id>` lines in their docstrings.
+# upstream: an open upstream issue when the statement looks wrong; see
+# "Following TADS" in docs/development/releases.md.
 
 - id: semantic.filters.tag_value_url_encoded
   binds: client

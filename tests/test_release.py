@@ -28,6 +28,23 @@ def test_release_metadata_matches_runtime():
     release.check()
 
 
+def test_service_reports_the_pinned_api_version(monkeypatch):
+    import tadoss
+    from fastapi.testclient import TestClient
+    from tadoss.api import create_app
+    from tadoss.domain.validation import SPEC
+    from tadoss.settings import Settings
+
+    app = create_app(settings=Settings(database="postgresql://unused", api_token="t"))
+    with TestClient(app) as client:
+        service = client.get("/service", params={"access_token": "t"}).json()
+        assert service["api_version"] == SPEC["info"]["version"]
+        # release.json is the single source for the version /service reports.
+        monkeypatch.setitem(tadoss.RELEASE, "apiVersion", "9.9")
+        service = client.get("/service", params={"access_token": "t"}).json()
+        assert service["api_version"] == "9.9"
+
+
 def test_catalogue_publication_preserves_previous_releases(tmp_path, monkeypatch):
     for relative in (
         "operator/internal/releases/catalogue.json",
