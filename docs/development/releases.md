@@ -16,7 +16,7 @@ Local artifact generation requires an operator built with the same runtime diges
 task release:artifacts RUNTIME_IMAGE=registry.example/api@sha256:<digest> OPERATOR_IMAGE=registry.example/operator@sha256:<digest>
 ```
 
-Migration histories may be consolidated before the first public release. After publication, keep released migrations unchanged and append new migrations. Database migrations support the current ordered schema and reject incompatible migration histories. See the [changelog](../../CHANGELOG.md) for database reset and migration prerequisites.
+Released migrations are immutable. `test_released_migrations_are_unchanged` pins the SHA-256 of each released migration, so editing one fails the tests; change the schema by appending a new migration, and add its digest to `RELEASED_MIGRATIONS` when it is first released. Database migrations support the current ordered schema and reject incompatible migration histories. See the [changelog](../../CHANGELOG.md) for database reset and migration prerequisites.
 
 Qualification must run every profile against the same final runtime and operator builds, including a scheduled backup completing after Retain deletion. Rehearse each supported upgrade path with populated data and outstanding jobs, following [upgrades](../operations/upgrades.md). Native ARM64 remains a required CI check. Record local architecture, image identities and any unexecuted checks in the qualification report; a local AMD64 pass does not stand in for ARM64. Install released manifests with the [defaults overlay or explicit instance fields](../../deploy/README.md#install-a-digest-pinned-release).
 

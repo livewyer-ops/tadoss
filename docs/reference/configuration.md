@@ -109,6 +109,15 @@ JWT verification requires `exp`, `sub`, `iss` and `aud`; the nonempty `sub` is t
 
 Missing token, Basic or workload Secret inputs appear as `TokenSecretMissing`, `TokenSecretInvalid`, `BasicSecretInvalid` or `ReferencedSecretMissing` on `Ready`. Conditions are reconciliation progress; backup readiness does not gate the API becoming Ready. See [operations](../operations/operations.md) for recovery actions.
 
+## External database requirements
+
+With `backends.db.providedBy: external`, the schema Job connects with the URI in `backends.db.external.existingSecret` and creates the TADOSS tables, sequence and indexes in that database. The baseline migration also runs `CREATE EXTENSION IF NOT EXISTS btree_gist`.
+
+- **PostgreSQL version:** TADOSS is qualified on PostgreSQL 18, the version of the managed database image.
+- **Database ownership:** the URI's user must own the database. `btree_gist` is a trusted extension, so the database owner can create it without superuser rights. A user that cannot create objects or extensions makes the schema Job fail and reports `SchemaFailed`; see [retry a failed schema Job](../operations/operations.md#retry-a-failed-schema-job) after correcting the privileges.
+- **Hosted services:** a PostgreSQL service that restricts which extensions may be created must allow `btree_gist`.
+- **Dedicated database:** use a database for each instance. Instances that share a database share all the data visible through their connections.
+
 ## Database TLS and worker limits
 
 Managed clients mount `<instance>-db-ca` key `ca.crt` and set `TADOSS_DATABASE_SSL_ROOT_CERT=/etc/tadoss/database-ca/ca.pem`. API, worker and schema Job all use certificate and hostname verification. For an external database, supply `external.caConfigMap` with the CA key; without it, TLS follows the URI supplied by its owner.
