@@ -19,3 +19,21 @@ task release:artifacts RUNTIME_IMAGE=registry.example/api@sha256:<digest> OPERAT
 Migration histories may be consolidated before the first public release. After publication, keep released migrations unchanged and append new migrations. Database migrations support the current ordered schema and reject incompatible migration histories. See the [changelog](../../CHANGELOG.md) for database reset and migration prerequisites.
 
 Qualification must run every profile against the same final runtime and operator builds, including a scheduled backup completing after Retain deletion. Rehearse each supported upgrade path with populated data and outstanding jobs, following [upgrades](../operations/upgrades.md). Native ARM64 remains a required CI check. Record local architecture, image identities and any unexecuted checks in the qualification report; a local AMD64 pass does not stand in for ARM64. Install released manifests with the [defaults overlay or explicit instance fields](../../deploy/README.md#install-a-digest-pinned-release).
+
+## Following TADS
+
+TADOSS implements one pinned revision of the [BBC TADS specification](https://github.com/bbc/tads), recorded as `upstreamRevision` and `apiVersion` in `src/app/tadoss/release.json`. `task release:check` requires both to match the vendored submodule, and `/service` reports `apiVersion` as its `api_version`. TADS is in an alpha phase in which breaking changes may keep the `0` major version, so read each upstream change rather than relying on its version number.
+
+Check upstream TADS while preparing every release. When it has moved, update the pin in its own pull request, never as a side effect of other work: check out the new submodule revision, regenerate the contract with `scripts/vendor_spec.py`, update `release.json`, the NOTICE files and the README, and review the contract diff. The requirement trace fails until `tests/tads/requirements.yaml` matches the new normative statements, so each added or reworded requirement is classified and traced before the bump merges.
+
+Classify the upstream change and version TADOSS to match:
+
+| Upstream change | Example | TADOSS release |
+| --- | --- | --- |
+| Editorial: wording only, no behaviour change | Correcting a description | The next release of any kind |
+| Additive: a new endpoint, filter or optional property | A new collection filter | The next minor release |
+| Breaking: a removal, rename or behaviour change, including a new TADS `apiVersion` | TADS 0.1 to 0.2 | The next minor release while TADOSS is 0.x, then the next major release; the changelog lists the changes under "Contract changes" |
+
+Each TADOSS release implements exactly one TADS revision; TADOSS does not serve several TADS versions side by side. Clients that need the previous contract stay on the previous TADOSS release, which the catalogue keeps on its supported upgrade path.
+
+Implement the specification as written. When a statement looks wrong, raise an issue upstream and record it on the statement's entry in `tests/tads/requirements.yaml` as `upstream: <issue URL>`, rather than deviating in code or tests. The next pin bump after upstream resolves the issue adopts the fix and removes the note.

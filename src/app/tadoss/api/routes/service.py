@@ -3,7 +3,7 @@ from uuid import uuid4
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response
 
-from tadoss import __version__
+from tadoss import RELEASE, __version__
 from tadoss.adapters import postgres as store
 from tadoss.api.dependencies import Body, Database, Query
 from tadoss.api.http import collection_page, paged, read_response
@@ -28,7 +28,7 @@ def service(request: Request, _options: Query) -> Response:
         {
             "name": "TADOSS",
             "type": "urn:x-tads:service:tadoss",
-            "api_version": "0.1",
+            "api_version": RELEASE["apiVersion"],
             "service_version": __version__,
         },
     )
