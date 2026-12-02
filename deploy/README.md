@@ -20,7 +20,7 @@ cp -R deploy/environments/multi-server deploy/environments/production && \
 yq -i '.baseDomain = "tads.example.com"' deploy/environments/production/operator/defaults.yaml
 ```
 
-Edit the copied YAML to select the release, TLS, storage, authentication and backups. Kubernetes admission validates instance fields. Set prerequisite `enabled: false` values when another team owns them. An explicit instance field takes precedence over installation defaults, then its profile. Installation defaults are hashed immutable ConfigMaps; changing them rolls out the operator.
+Edit the copied YAML to select the release, TLS, storage, authentication and backups. The references authenticate with a generated query token, which is a bootstrap credential; before sharing an instance, configure OAuth2 and disable the token as described in [authentication](../docs/operations/authentication.md). Kubernetes admission validates instance fields. Set prerequisite `enabled: false` values when another team owns them. An explicit instance field takes precedence over installation defaults, then its profile. Installation defaults are hashed immutable ConfigMaps; changing them rolls out the operator.
 
 Add an instance using native configuration edits, preserving the environment's existing resources and patches:
 
