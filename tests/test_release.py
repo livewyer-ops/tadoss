@@ -45,6 +45,28 @@ def test_service_reports_the_pinned_api_version(monkeypatch):
         assert service["api_version"] == "9.9"
 
 
+# Released migrations are immutable: change the schema by appending a migration.
+RELEASED_MIGRATIONS = {
+    "0001_baseline": "89ee8a934f7c5089f62609e7ee261f7af41aaf4e5c2a907586200a491bea8a8b",
+}
+
+
+def test_released_migrations_are_unchanged():
+    import hashlib
+
+    from tadoss.db.migrations import MIGRATIONS
+
+    names = [name for name, _ in MIGRATIONS]
+    assert names[: len(RELEASED_MIGRATIONS)] == list(RELEASED_MIGRATIONS), (
+        "released migrations must keep their names and order"
+    )
+    for name, step in MIGRATIONS[: len(RELEASED_MIGRATIONS)]:
+        digest = hashlib.sha256(step.encode()).hexdigest()
+        assert digest == RELEASED_MIGRATIONS[name], (
+            f"{name} was released and must not change; append a new migration instead"
+        )
+
+
 def test_catalogue_publication_preserves_previous_releases(tmp_path, monkeypatch):
     for relative in (
         "operator/internal/releases/catalogue.json",
