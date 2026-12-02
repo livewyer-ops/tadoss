@@ -237,6 +237,31 @@ func TestDevelopmentModeCannotBeEnabledThroughWorkloadEnv(t *testing.T) {
 	}
 }
 
+func TestUnconfiguredFeaturesCannotBeEnabledThroughWorkloadEnv(t *testing.T) {
+	cr := instance()
+	cr.Spec.Backends.DB.ProvidedBy = tadossv1.ProviderExternal
+	switches := []string{"TADOSS_BASIC_AUTH_PASSWORD", "TADOSS_OAUTH2_ISSUER", "TADOSS_DATABASE_SSL_ROOT_CERT"}
+	cr.Spec.API.Env = map[string]string{}
+	for _, name := range switches {
+		cr.Spec.API.Env[name] = "user"
+		cr.Spec.API.Env[name+"_FILE"] = "/user"
+	}
+	cr.Spec.API.EnvFrom = []corev1.EnvFromSource{{ConfigMapRef: &corev1.ConfigMapEnvSource{LocalObjectReference: corev1.LocalObjectReference{Name: "copied-env"}}}}
+	container := workloads(cr, "db", "token", "checksum").Deployment.Spec.Template.Spec.Containers[0]
+	got := map[string][]string{}
+	for _, env := range container.Env {
+		got[env.Name] = append(got[env.Name], env.Value)
+	}
+	for _, name := range switches {
+		for _, key := range []string{name, name + "_FILE"} {
+			// An explicit blank entry also takes precedence over envFrom.
+			if len(got[key]) != 1 || got[key][0] != "" {
+				t.Fatalf("%s must be pinned blank exactly once, got %q", key, got[key])
+			}
+		}
+	}
+}
+
 func TestWorkerAndMigrationUseManagedCAWithoutAPIAuth(t *testing.T) {
 	cr := instance()
 	cr.Spec.Auth = tadossv1.AuthSpec{BasicSecret: "basic", OAuth2: tadossv1.OAuth2Spec{Issuer: "https://issuer.example", Audience: "tadoss", JWKSURI: "https://issuer.example/jwks"}}
