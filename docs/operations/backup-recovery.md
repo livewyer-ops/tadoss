@@ -24,15 +24,13 @@ backup:
         key: ACCESS_SECRET_KEY
     wal:
       compression: gzip
-      encryption: aws:kms # AWS S3 only; see below
     data:
       compression: gzip
-      encryption: aws:kms # AWS S3 only; see below
 ```
 
 Create the credentials Secret separately in the instance namespace. Confirm the generated ScheduledBackup and CNPG Cluster status show a successful backup and WAL archival. `BackupPolicyReady` reflects CNPG's reported success; it does not certify a recovery exercise.
 
-Backups and WAL archives contain webhook API keys in plaintext (see [webhook keys](authentication.md#webhook-subscriptions)), so protect the object store as you would the receivers' credentials. Set `spec.backends.db.cnpg.backup.objectStore.data.encryption` and `spec.backends.db.cnpg.backup.objectStore.wal.encryption` where the store supports them; encryption is a write-side setting and has no effect on the restore `objectStore`. `AES256` protects only the provider's storage. `aws:kms` takes no key ID, so S3 uses the bucket's default KMS key; to restrict who can read the backups, set the bucket's default encryption to a customer-managed KMS key whose policy limits `kms:Decrypt`. The AWS managed `aws/s3` key's policy cannot be changed, so with it anyone allowed `s3:GetObject` can read the archive. Enabling encryption affects only objects written afterwards: existing base backups and WAL stay as they were until retention removes them. If those archives were readable, take a new base backup once encryption is on, and rotate the webhook keys.
+Backups and WAL archives contain webhook API keys in plaintext (see [webhook keys](authentication.md#webhook-subscriptions)), so protect the object store as you would the receivers' credentials. Object-store encryption is server-side: it protects the provider's storage, not against anyone who can read the bucket. On AWS S3, to restrict who can read the backups, set the bucket's default encryption to a customer-managed KMS key whose policy limits `kms:Decrypt`, and leave `spec.backends.db.cnpg.backup.objectStore.data.encryption` and `spec.backends.db.cnpg.backup.objectStore.wal.encryption` unset so the bucket default applies. Setting either to `aws:kms` sends no key ID, so S3 uses the AWS managed `aws/s3` key instead, whose policy cannot be restricted; `AES256` likewise protects only the provider's storage. Enabling encryption affects only objects written afterwards: existing base backups and WAL stay as they were until retention removes them. If those archives were readable, take a new base backup once encryption is on, and rotate the webhook keys.
 
 ## Recover into a new instance
 
