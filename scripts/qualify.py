@@ -402,6 +402,9 @@ def seed(cluster, api):
             "Fixture file already exists; choose a new path to avoid mixing datasets"
         )
     data = profiles.dataset(args.profile, args.payload_bytes)
+    if args.batch:
+        # Fail before writing anything when the run's batch cannot use this dataset.
+        check_batch(args, data | {"events_per_track": args.events})
     schema = str(uuid4())
     api.request(
         "PUT",
@@ -916,7 +919,12 @@ def main():
         "--payload-bytes", type=int, help="seed only: text bytes per baseline event"
     )
     parser.add_argument("--webhook-url")
-    parser.add_argument("--batch", type=int, choices=[1, 100, 1000], default=100)
+    parser.add_argument(
+        "--batch",
+        type=int,
+        choices=[1, 100, 1000],
+        help="default 100; with seed, checks the planned batch fits the dataset",
+    )
     parser.add_argument("--rate", type=int, default=20)
     parser.add_argument("--duration", default="5m")
     parser.add_argument("--soak-duration", default="30m")
@@ -954,6 +962,8 @@ def main():
         parser.error("--payload-bytes applies only to the baseline profile")
     if args.payload_bytes is None:
         args.payload_bytes = 64
+    if args.batch is None and args.command != "seed":
+        args.batch = 100
     if (
         min(
             args.tracks,

@@ -15,6 +15,7 @@ from scripts.qualify import (
     matrix,
     redact,
     reset_fixture,
+    seed,
 )
 
 
@@ -127,6 +128,28 @@ def test_matrix_rejects_an_oversized_batch_before_touching_the_target(monkeypatc
     )
     with pytest.raises(ValueError, match="1 MiB"):
         matrix(cluster, None)
+
+
+@pytest.mark.parametrize(
+    ("profile", "payload_bytes", "events", "batch"),
+    [
+        ("vector", 64, 1000, 1000),
+        ("baseline", 1000, 1000, 1000),
+        ("baseline", 64, 50, 100),
+    ],
+)
+def test_seed_rejects_an_unusable_batch_before_writing(
+    profile, payload_bytes, events, batch, tmp_path
+):
+    args = SimpleNamespace(
+        fixture=tmp_path / "fixture.json",
+        profile=profile,
+        payload_bytes=payload_bytes,
+        events=events,
+        batch=batch,
+    )
+    with pytest.raises(ValueError, match="Batch needs"):
+        seed(SimpleNamespace(args=args), None)
 
 
 def test_matrix_never_resets_a_database_with_unrecognised_tracks():

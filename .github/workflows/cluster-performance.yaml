@@ -72,10 +72,6 @@ jobs:
           QUAL_PAYLOAD: ${{ inputs.payload_bytes }}
         shell: bash
         run: |
-          if [ "$QUAL_BATCH" = 1000 ] && [[ "$QUAL_PROFILE" =~ ^(annotation|vector)$ ]]; then
-            echo "::error::The $QUAL_PROFILE profile needs a batch of 100 or less" >&2
-            exit 1
-          fi
           umask 077
           mkdir -p .local
           printf '%s' "$QUAL_KUBECONFIG" | base64 -d > .local/qualification.kubeconfig
@@ -90,7 +86,7 @@ jobs:
           if [ "$QUAL_PROFILE" = baseline ]; then
             data+=(--payload-bytes "$QUAL_PAYLOAD")
           fi
-          uv run --project src --frozen python scripts/qualify.py seed "${target[@]}" "${trust[@]}" --events "$QUAL_EVENTS" "${data[@]}" --webhook-url fixture --output reports/qualification/seed
+          uv run --project src --frozen python scripts/qualify.py seed "${target[@]}" "${trust[@]}" --events "$QUAL_EVENTS" --batch "$QUAL_BATCH" "${data[@]}" --webhook-url fixture --output reports/qualification/seed
           uv run --project src --frozen python scripts/qualify.py matrix "${target[@]}" "${trust[@]}" --rate "$QUAL_RATE" --workload "$QUAL_WORKLOAD" --batch "$QUAL_BATCH" --output reports/qualification/matrix
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
