@@ -415,7 +415,7 @@ def seed(cluster, api):
         "tracks": tracks[:-1],
         "restricted": tracks[-1],
         "events_per_track": args.events,
-        "payload_bytes": args.payload_bytes,
+        "payload_bytes": args.payload_bytes if args.profile == "baseline" else None,
         "api_url": api.url,
         "namespace": args.namespace,
         "instance": args.instance,
