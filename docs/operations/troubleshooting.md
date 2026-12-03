@@ -20,7 +20,7 @@ When every bearer token returns 401, check the API log for `JWKS endpoint unavai
 
 | `exception_type` | Likely cause |
 | --- | --- |
-| `SSLCertVerificationError` | The JWKS certificate does not chain to a CA the API trusts, or does not match the URI's hostname |
+| `SSLCertVerificationError` | The JWKS certificate does not chain to a CA the API trusts, or does not match the URI's hostname; for a private CA, set `auth.oauth2.caConfigMap` |
 | `TimeoutError`, `ConnectionRefusedError` | Network policy egress, DNS or the endpoint itself; egress rules match the endpoint pod's port |
 | `HTTPError` with `http_status` | The JWKS URI path or the identity provider; for example 404 for a wrong application slug |
 
