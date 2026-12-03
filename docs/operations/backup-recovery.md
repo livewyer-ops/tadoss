@@ -24,10 +24,10 @@ backup:
         key: ACCESS_SECRET_KEY
     wal:
       compression: gzip
-      encryption: aws:kms
+      encryption: aws:kms # AWS S3 only; see below
     data:
       compression: gzip
-      encryption: aws:kms
+      encryption: aws:kms # AWS S3 only; see below
 ```
 
 Create the credentials Secret separately in the instance namespace. Confirm the generated ScheduledBackup and CNPG Cluster status show a successful backup and WAL archival. `BackupPolicyReady` reflects CNPG's reported success; it does not certify a recovery exercise.
