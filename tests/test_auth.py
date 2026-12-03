@@ -283,6 +283,21 @@ def _private_ca_jwks_server(tmp_path, key):
     return server, ca_file
 
 
+@pytest.mark.parametrize("content", [None, "not a certificate"])
+def test_unloadable_oauth2_ca_names_the_setting(tmp_path, content):
+    ca_file = tmp_path / "ca.pem"
+    if content is not None:
+        ca_file.write_text(content)
+    settings = Settings(
+        oauth2_issuer="https://issuer.test",
+        oauth2_audience="tadoss",
+        oauth2_jwks_uri="https://issuer.test/jwks",
+        oauth2_ssl_root_cert=str(ca_file),
+    )
+    with pytest.raises(ValueError, match="Invalid TADOSS_OAUTH2_SSL_ROOT_CERT"):
+        Authentication(settings)
+
+
 def test_jwks_over_https_trusts_the_configured_private_ca(tmp_path):
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     server, ca_file = _private_ca_jwks_server(tmp_path, key)

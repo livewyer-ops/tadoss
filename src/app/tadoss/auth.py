@@ -27,11 +27,14 @@ class Authentication:
         self.settings = settings
         settings.require_auth()
         # A configured CA replaces the system store, as for the database.
-        context = (
-            ssl.create_default_context(cafile=settings.oauth2_ssl_root_cert)
-            if settings.oauth2_ssl_root_cert
-            else None
-        )
+        context = None
+        if settings.oauth2_ssl_root_cert:
+            try:
+                context = ssl.create_default_context(
+                    cafile=settings.oauth2_ssl_root_cert
+                )
+            except (OSError, ssl.SSLError) as error:
+                raise ValueError("Invalid TADOSS_OAUTH2_SSL_ROOT_CERT") from error
         self.jwks = (
             jwt.PyJWKClient(
                 settings.oauth2_jwks_uri, timeout=5, lifespan=300, ssl_context=context
