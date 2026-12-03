@@ -79,6 +79,9 @@ func (r *TadossReconciler) reconcileCredentials(ctx context.Context, t *tadossv1
 	if t.Spec.Backends.DB.ProvidedBy == tadossv1.ProviderManaged {
 		ca := &corev1.Secret{}
 		if err := r.Get(ctx, client.ObjectKey{Namespace: t.Namespace, Name: t.Name + suffixDBCA}, ca); err != nil {
+			if !apierrors.IsNotFound(err) {
+				return nil, ctrl.Result{}, err
+			}
 			operatorstatus.SetConditionBool(&t.Status.Conditions, t.Generation, "DatabaseReady", false, "DatabaseCAMissing", "Waiting for the managed database CA Secret")
 			result, err := r.pending(ctx, t, "DatabaseCAMissing", "Waiting for the managed database CA Secret")
 			return nil, result, err
@@ -93,6 +96,9 @@ func (r *TadossReconciler) reconcileCredentials(ctx context.Context, t *tadossv1
 	} else if ca := t.Spec.Backends.DB.External.CAConfigMap; ca != nil {
 		config := &corev1.ConfigMap{}
 		if err := r.Get(ctx, client.ObjectKey{Namespace: t.Namespace, Name: ca.Name}, config); err != nil {
+			if !apierrors.IsNotFound(err) {
+				return nil, ctrl.Result{}, err
+			}
 			operatorstatus.SetConditionBool(&t.Status.Conditions, t.Generation, "DatabaseReady", false, "DatabaseCAMissing", "Database CA ConfigMap is unavailable")
 			result, err := r.pending(ctx, t, "DatabaseCAMissing", "Database CA ConfigMap is unavailable")
 			return nil, result, err
@@ -108,6 +114,9 @@ func (r *TadossReconciler) reconcileCredentials(ctx context.Context, t *tadossv1
 	if ca := t.Spec.Auth.OAuth2.CAConfigMap; ca != nil {
 		config := &corev1.ConfigMap{}
 		if err := r.Get(ctx, client.ObjectKey{Namespace: t.Namespace, Name: ca.Name}, config); err != nil {
+			if !apierrors.IsNotFound(err) {
+				return nil, ctrl.Result{}, err
+			}
 			operatorstatus.SetConditionBool(&t.Status.Conditions, t.Generation, "APIReady", false, "OAuth2CAMissing", "OAuth2 CA ConfigMap is unavailable")
 			result, err := r.pending(ctx, t, "OAuth2CAMissing", "OAuth2 CA ConfigMap is unavailable")
 			return nil, result, err

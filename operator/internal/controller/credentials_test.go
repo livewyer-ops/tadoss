@@ -8,6 +8,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"errors"
 	"math/big"
 	"testing"
 	"time"
@@ -18,6 +19,7 @@ import (
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 )
 
 func TestOAuthOnlyOmitsQueryTokenAndPreservesSecret(t *testing.T) {
@@ -178,6 +180,40 @@ func TestExternalDatabaseCARequiresPEMCertificates(t *testing.T) {
 	}
 	if credentials, _, err := r.reconcileCredentials(ctx, cr, database); err != nil || credentials == nil {
 		t.Fatalf("a valid database CA must pass: %v, %v", credentials != nil, err)
+	}
+}
+
+func TestCAReadErrorsAreReturnedNotReportedMissing(t *testing.T) {
+	for name, configure := range map[string]func(*tadossv1.Tadoss){
+		"managed database": func(cr *tadossv1.Tadoss) { cr.Spec.Backends.DB.ProvidedBy = tadossv1.ProviderManaged },
+		"external database": func(cr *tadossv1.Tadoss) {
+			cr.Spec.Backends.DB.ProvidedBy = tadossv1.ProviderExternal
+			cr.Spec.Backends.DB.External.CAConfigMap = &corev1.ConfigMapKeySelector{LocalObjectReference: corev1.LocalObjectReference{Name: "db-ca"}, Key: "ca.crt"}
+		},
+		"OAuth2": func(cr *tadossv1.Tadoss) {
+			cr.Spec.Backends.DB.ProvidedBy = tadossv1.ProviderExternal
+			cr.Spec.Auth.OAuth2.CAConfigMap = &corev1.ConfigMapKeySelector{LocalObjectReference: corev1.LocalObjectReference{Name: "oauth-ca"}, Key: "ca.crt"}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx, scheme := context.Background(), testScheme(t)
+			cr := instance()
+			configure(cr)
+			database := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "db", Namespace: cr.Namespace}}
+			denied := errors.New("forbidden")
+			cli := fake.NewClientBuilder().WithScheme(scheme).WithStatusSubresource(cr).WithObjects(cr, database).WithInterceptorFuncs(interceptor.Funcs{
+				Get: func(ctx context.Context, cli client.WithWatch, key client.ObjectKey, obj client.Object, options ...client.GetOption) error {
+					if key.Name == "db-ca" || key.Name == "oauth-ca" || key.Name == cr.Name+suffixDBCA {
+						return denied
+					}
+					return cli.Get(ctx, key, obj, options...)
+				},
+			}).Build()
+			r := &TadossReconciler{Client: cli, Scheme: scheme}
+			if _, _, err := r.reconcileCredentials(ctx, cr, database); !errors.Is(err, denied) {
+				t.Fatalf("a CA read error must be returned, got %v", err)
+			}
+		})
 	}
 }
 
