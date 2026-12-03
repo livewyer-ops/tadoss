@@ -104,7 +104,18 @@ The driver uses the instance's OAuth client credentials without printing or savi
 
 `matrix` runs fixed API replicas 1, 2, 4 and 8 before HPA. Each configuration gets three repetitions at the selected duration, followed by a 30-minute HPA soak. Each repetition starts from the same seeded dataset: the driver checks exclusive fixture ownership, drains background jobs, truncates event/job tables in the marked disposable database, and reseeds through the API. A database containing other tracks is refused. This prevents insertion growth from biasing later replica comparisons. It restores the original replica/autoscaling configuration even after a failed run. Use short `--duration` and `--soak-duration` overrides only for functional smoke checks. Begin at a low arrival rate, then repeat at increasing rates to find the latency/error/drop inflection. Keep the database, worker and payload settings constant during the scaling comparison.
 
-Workloads are `read-page`, `read-range`, `insert`, `update`, `mixed`, `hot` and `no-overlap`. Mixed traffic is 75% reads and 25% writes, split between new inserts and updates. Hot writes target one shared track. No-overlap updates exercise the overlap-restricted path on disjoint seeded events. Use batches of 1, 100 and 1000, and payloads such as 64, 512 and 4096 bytes where the complete request fits 1 MiB. Updates require at least as many seeded events per track as the batch size. Seeds stream bounded batches through the API; the generator never holds the full database in memory.
+Workloads are `read-page`, `read-range`, `insert`, `update`, `mixed`, `hot` and `no-overlap`. Mixed traffic is 75% reads and 25% writes, split between new inserts and updates. Hot writes target one shared track. No-overlap updates exercise the overlap-restricted path on disjoint seeded events. Use batches of 1, 100 and 1000 where the complete request fits 1 MiB. Updates require at least as many seeded events per track as the batch size. Seeds stream bounded batches through the API; the generator never holds the full database in memory.
+
+`seed --profile` selects the test data, which every later `run`, `matrix` and `fault` command reuses from the fixture:
+
+| Profile | Payload schema | Payloads | Event timing |
+| --- | --- | --- | --- |
+| `baseline` (default) | One required `text` string | `x` repeated `--payload-bytes` times (64 by default) | One second each, contiguous |
+| `transcript` | The TADS specification's example transcription schema | Random words, 50 to 300 characters | 2 to 4 seconds on a 4-second stride at a 25 fps `edit_rate`; every tenth event lasts 6 seconds and overlaps the next |
+| `annotation` | Speaker, caption text, confidence, language and word timings, with a pattern, an enum and nested objects | About 1 KB | As `transcript` |
+| `vector` | A 768-number embedding | About 8 KB of random numbers | One second each, contiguous |
+
+`baseline` measures the cheapest possible write. Its repeated characters compress almost entirely once a payload passes about 2 KB, so it understates storage, WAL and replication volume; use the other profiles for those. Payloads come from a fixed, repeatable pool of 256 per profile, so the same profile always seeds the same data. The overlap-restricted track never receives overlapping events. A `vector` batch of 1,000 exceeds 1 MiB, so use batches of up to 100 with it.
 
 Create separate disposable datasets that fit within and exceed database memory. Increase `--events`, `--tracks` and payload size, then compare `database-seeded.json`'s actual database size with DB memory limits. Record whether caches were cold or warm. Use a fresh fixture path and target for each comparison so accumulated inserts do not skew later runs.
 

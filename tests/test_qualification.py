@@ -1,8 +1,12 @@
+import json
+import zlib
 from types import SimpleNamespace
 
 import pytest
+from jsonschema import Draft202012Validator
 
 from scripts.platform_preflight import foreign_releases
+from scripts.qualification import profiles
 from scripts.qualify import DISPOSABLE, Cluster, event, redact, reset_fixture
 
 
@@ -48,8 +52,57 @@ def test_reports_strip_inline_credentials():
 def test_fixture_event_ids_are_repeatable_and_track_scoped():
     one = "f3d40676-11ee-4074-88a5-000000000000"
     two = "eed40676-11ee-4074-88a5-000000000000"
-    assert event(one, 1000, 8)["id"] == "f3d40676-11ee-4074-88a5-0000000003e8"
-    assert event(one, 1000, 8)["id"] != event(two, 1000, 8)["id"]
+    data = profiles.dataset("baseline", 8)
+    assert event(one, 1000, data)["id"] == "f3d40676-11ee-4074-88a5-0000000003e8"
+    assert event(one, 1000, data)["id"] != event(two, 1000, data)["id"]
+    assert event(one, 5, data)["timerange"] == "[5:0_6:0)"
+    assert event(one, 5, data)["payload"] == {"text": "x" * 8}
+
+
+@pytest.mark.parametrize("profile", profiles.PROFILES)
+def test_profile_payloads_satisfy_their_schema_and_repeat(profile):
+    data = profiles.dataset(profile)
+    validator = Draft202012Validator(data["schema"])
+    Draft202012Validator.check_schema(data["schema"])
+    for payload in data["payloads"]:
+        validator.validate(payload)
+    assert profiles.dataset(profile) == data
+
+
+@pytest.mark.parametrize("profile", ["transcript", "annotation", "vector"])
+def test_profile_payloads_do_not_compress_away(profile):
+    # PostgreSQL compresses each stored value, so measure payloads one at a time.
+    def ratio(payloads):
+        raw = [json.dumps(payload).encode() for payload in payloads]
+        return sum(map(len, raw)) / sum(len(zlib.compress(item)) for item in raw)
+
+    assert ratio(profiles.dataset("baseline", 4096)["payloads"]) > 50
+    assert ratio(profiles.dataset(profile)["payloads"]) < 3.5
+
+
+def test_speech_timing_follows_the_edit_rate_and_overlaps_one_event_in_ten():
+    data = profiles.dataset("transcript")
+    assert profiles.timerange(data, 0) == "[0:0_2:0)"
+    assert profiles.timerange(data, 1) == "[4:0_6:480000000)"
+    assert profiles.timerange(data, 9) == "[36:0_42:0)"
+    assert profiles.timerange(data, 9, overlap=False) == "[36:0_40:0)"
+    assert profiles.span(data, 10, 30) == "[40:0_120:0)"
+    nanos_per_frame = 40_000_000
+    for index in range(20):
+        for stamp in profiles.timerange(data, index)[1:-1].split("_"):
+            assert int(stamp.split(":")[1]) % nanos_per_frame == 0
+    overlapping = [
+        i
+        for i in range(100)
+        if data["durations"][i % len(data["durations"])] > data["stride"]
+    ]
+    assert len(overlapping) == 10
+
+
+def test_vector_batches_respect_the_request_limit():
+    data = profiles.dataset("vector")
+    assert 100 * (profiles.largest_payload(data) + 150) <= 1_048_576
+    assert 1000 * (profiles.largest_payload(data) + 150) > 1_048_576
 
 
 def test_matrix_never_resets_a_database_with_unrecognised_tracks():

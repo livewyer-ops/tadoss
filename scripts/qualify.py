@@ -20,6 +20,11 @@ from uuid import uuid4
 import httpx
 import yaml
 
+try:  # run as a script from scripts/
+    from qualification import profiles
+except ModuleNotFoundError:  # imported by the tests
+    from scripts.qualification import profiles
+
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "scripts/qualification"
 DISPOSABLE = "qualification.tadoss.livewyer.io/disposable"
@@ -38,11 +43,11 @@ def event_id(track, index):
     return track[:24] + f"{index:012x}"
 
 
-def event(track, index, payload_bytes):
+def event(track, index, data, overlap=True):
     return {
         "id": event_id(track, index),
-        "timerange": f"[{index}:0_{index + 1}:0)",
-        "payload": {"text": "x" * payload_bytes},
+        "timerange": profiles.timerange(data, index, overlap),
+        "payload": data["payloads"][index % len(data["payloads"])],
     }
 
 
@@ -347,12 +352,14 @@ def preflight(cluster):
 
 
 def seed_events(api, fixture):
-    size, count = fixture["payload_bytes"], fixture["events_per_track"]
+    size, count = profiles.largest_payload(fixture), fixture["events_per_track"]
     chunk = min(1000, max(1, 900_000 // (size + 150)))
     for track in [*fixture["tracks"], fixture["restricted"]]:
+        overlap = track != fixture["restricted"]
         for offset in range(0, count, chunk):
             batch = [
-                event(track, i, size) for i in range(offset, min(count, offset + chunk))
+                event(track, i, fixture, overlap)
+                for i in range(offset, min(count, offset + chunk))
             ]
             response = api.request("POST", f"/tracks/{track}/events", json=batch)
             response.raise_for_status()
@@ -394,21 +401,16 @@ def seed(cluster, api):
         raise ValueError(
             "Fixture file already exists; choose a new path to avoid mixing datasets"
         )
+    data = profiles.dataset(args.profile, args.payload_bytes)
     schema = str(uuid4())
     api.request(
         "PUT",
         "/schemas/" + schema,
-        json={
-            "id": schema,
-            "schema": {
-                "type": "object",
-                "properties": {"text": {"type": "string"}},
-                "required": ["text"],
-            },
-        },
+        json={"id": schema, "schema": data["schema"]},
     ).raise_for_status()
     tracks = [str(uuid4()) for _ in range(args.tracks + 1)]
     fixture = {
+        **{key: value for key, value in data.items() if key != "schema"},
         "schema": schema,
         "tracks": tracks[:-1],
         "restricted": tracks[-1],
@@ -431,6 +433,7 @@ def seed(cluster, api):
                     "entity_id": "urn:tadoss:qualification:" + track
                 },
                 "allow_overlaps": track != tracks[-1],
+                **profiles.track_fields(data),
             },
         ).raise_for_status()
     seed_events(api, fixture)
@@ -475,6 +478,8 @@ def check_fixture(cluster, api):
         api.url,
     ):
         raise ValueError("Fixture belongs to another target")
+    if "payloads" not in fixture:
+        raise ValueError("Fixture predates payload profiles; seed a new one")
     return fixture
 
 
@@ -496,7 +501,7 @@ def run(cluster, api, label):
     fixture = check_fixture(cluster, api)
     if (
         args.batch > fixture["events_per_track"]
-        or args.batch * (args.payload_bytes + 150) > 1_048_576
+        or args.batch * (profiles.largest_payload(fixture) + 150) > 1_048_576
     ):
         raise ValueError(
             "Batch needs enough seeded events and must fit the 1 MiB request limit"
@@ -504,7 +509,9 @@ def run(cluster, api, label):
     path = (args.output / label).resolve()
     path.mkdir(parents=True, exist_ok=False)
     cluster.snapshot(path / "before.json")
-    save(path / "fixture.json", fixture)
+    # k6 shares the payload pool between VUs; each VU parses only the small fixture.
+    save(path / "fixture.json", {k: v for k, v in fixture.items() if k != "payloads"})
+    save(path / "payloads.json", fixture["payloads"])
     previous_jobs = drain_jobs(cluster) if fixture.get("webhook") else []
     previous_errors = sum(j["count"] for j in previous_jobs if j["status"] == "error")
     webhook_before = webhook_stats(cluster, api, fixture)
@@ -517,12 +524,12 @@ def run(cluster, api, label):
         "TADOSS_OAUTH_CLIENT_SECRET": credentials["client_secret"],
         "TADOSS_OAUTH_SCOPES": credentials["scopes"],
         "FIXTURE": "/results/fixture.json",
+        "PAYLOADS": "/results/payloads.json",
         "SUMMARY": "/results/summary.json",
         "RUN_ID": str(uuid4()),
         "RATE": str(args.rate),
         "DURATION": args.duration,
         "BATCH": str(args.batch),
-        "PAYLOAD_BYTES": str(args.payload_bytes),
         "WORKLOAD": args.workload,
         "VUS": str(args.vus),
         "MAX_VUS": str(args.max_vus),
@@ -542,12 +549,12 @@ def run(cluster, api, label):
     ]
     for key in {
         "FIXTURE",
+        "PAYLOADS",
         "SUMMARY",
         "RUN_ID",
         "RATE",
         "DURATION",
         "BATCH",
-        "PAYLOAD_BYTES",
         "WORKLOAD",
         "VUS",
         "MAX_VUS",
@@ -650,7 +657,8 @@ def run(cluster, api, label):
             "rate": args.rate,
             "duration": args.duration,
             "batch": args.batch,
-            "payload_bytes": args.payload_bytes,
+            "profile": fixture["profile"],
+            "payload_bytes": fixture["payload_bytes"],
             "workload": args.workload,
             "telemetry_missing": [
                 name for name, values in series.items() if not values
@@ -812,7 +820,7 @@ def fault(cluster, api):
     try:
         with ledger.open("w") as output:
             while time.monotonic() - started < 90 or not completed.is_set():
-                e = event(run_id, len(rows), 64)
+                e = event(run_id, len(rows), fixture)
                 row = {"event": e, "track": track, "at": time.time()}
                 try:
                     response = api.request("POST", f"/tracks/{track}/events", json=e)
@@ -894,7 +902,15 @@ def main():
     )
     parser.add_argument("--tracks", type=int, default=16)
     parser.add_argument("--events", type=int, default=1000)
-    parser.add_argument("--payload-bytes", type=int, default=64)
+    parser.add_argument(
+        "--profile",
+        choices=profiles.PROFILES,
+        default="baseline",
+        help="Payload schema, payloads and event timing; see high-load.md",
+    )
+    parser.add_argument(
+        "--payload-bytes", type=int, help="Text bytes per event; baseline only"
+    )
     parser.add_argument("--webhook-url")
     parser.add_argument("--batch", type=int, choices=[1, 100, 1000], default=100)
     parser.add_argument("--rate", type=int, default=20)
@@ -927,6 +943,10 @@ def main():
         default="api-delete",
     )
     args = parser.parse_args()
+    if args.payload_bytes is not None and args.profile != "baseline":
+        parser.error("--payload-bytes applies only to the baseline profile")
+    if args.payload_bytes is None:
+        args.payload_bytes = 64
     if (
         min(
             args.tracks,
