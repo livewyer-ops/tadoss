@@ -24,11 +24,15 @@ backup:
         key: ACCESS_SECRET_KEY
     wal:
       compression: gzip
+      encryption: aws:kms
     data:
       compression: gzip
+      encryption: aws:kms
 ```
 
 Create the credentials Secret separately in the instance namespace. Confirm the generated ScheduledBackup and CNPG Cluster status show a successful backup and WAL archival. `BackupPolicyReady` reflects CNPG's reported success; it does not certify a recovery exercise.
+
+Backups and WAL archives contain webhook API keys in plaintext (see [webhook keys](authentication.md#webhook-subscriptions)), so protect the object store as you would the receivers' credentials. Set `spec.backends.db.cnpg.backup.objectStore.data.encryption` and `spec.backends.db.cnpg.backup.objectStore.wal.encryption` where the store supports them; encryption is a write-side setting and has no effect on the restore `objectStore`. `AES256` protects only the provider's storage. `aws:kms` takes no key ID, so S3 uses the bucket's default KMS key; to restrict who can read the backups, set the bucket's default encryption to a customer-managed KMS key whose policy limits `kms:Decrypt`. The AWS managed `aws/s3` key's policy cannot be changed, so with it anyone allowed `s3:GetObject` can read the archive. Enabling encryption affects only objects written afterwards: existing base backups and WAL stay as they were until retention removes them. If those archives were readable, take a new base backup once encryption is on, and rotate the webhook keys.
 
 ## Recover into a new instance
 
@@ -48,7 +52,7 @@ restore:
 
 Apply, wait for CNPG recovery and the schema Job, then check API and worker readiness. Verify known schemas, tracks, payloads and event ranges through the API. Test writes and deferred deletion on disposable restored records. Record backup identity, target time, recovered records and elapsed recovery time. Only then switch clients or ingress to the recovered instance. Bootstrap/restore settings cannot be changed on an existing database.
 
-Recovery restores webhook subscriptions and outstanding jobs too. Keep the restored worker at zero replicas and restrict outbound traffic until you have reviewed subscriptions and jobs; otherwise notifications may be delivered again. Configure `worker.replicaCount: 0` before first apply for this review. Backups and WAL archives contain webhook API keys in plaintext, so protect the object store as you would the receivers' credentials, and set `objectStore.data.encryption` and `objectStore.wal.encryption` where the store supports them. `AES256` protects only the provider's storage; with `aws:kms`, a key policy that limits `kms:Decrypt` also restricts who can read the backups. See [webhook keys](authentication.md#webhook-subscriptions).
+Recovery restores webhook subscriptions and outstanding jobs too. Keep the restored worker at zero replicas and restrict outbound traffic until you have reviewed subscriptions and jobs; otherwise notifications may be delivered again. Configure `worker.replicaCount: 0` before first apply for this review. The restored database holds the same plaintext webhook keys as the backups; see [managed database backups](#managed-database-backups) for protecting the archive.
 
 For external PostgreSQL, create a new URI Secret for the recovered database. Set `backends.db.external.caConfigMap` to a ConfigMap containing the CA and its key; the runtime forces certificate and hostname verification. Test a wrong CA or hostname before accepting the installation.
 
