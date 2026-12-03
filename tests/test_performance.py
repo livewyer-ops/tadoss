@@ -2,7 +2,12 @@ import httpx
 import psycopg
 import pytest
 
-from scripts.performance import exercise, isolated_database, successful_run
+from scripts.performance import (
+    arguments,
+    exercise,
+    isolated_database,
+    successful_run,
+)
 
 
 @pytest.fixture
@@ -65,3 +70,15 @@ def test_benchmark_database_cleanup_on_failure(database, monkeypatch):
             ).fetchone()
             is None
         )
+
+
+def test_default_cases_skip_batches_over_the_request_limit(monkeypatch):
+    monkeypatch.setattr("sys.argv", ["performance.py", "--profile", "vector"])
+    args = arguments()
+    assert "write-1000" not in args.cases and "write-100" in args.cases
+    assert args.payload_bytes is None
+    monkeypatch.setattr(
+        "sys.argv", ["performance.py", "--profile", "vector", "--cases", "write-1000"]
+    )
+    with pytest.raises(SystemExit):
+        arguments()

@@ -1,10 +1,11 @@
 import http from 'k6/http';
 import exec from 'k6/execution';
 import { Counter, Rate, Trend } from 'k6/metrics';
+import { SharedArray } from 'k6/data';
 
 const fixture = JSON.parse(open(__ENV.FIXTURE));
 const batch = Number(__ENV.BATCH || 100);
-const payload = 'x'.repeat(Number(__ENV.PAYLOAD_BYTES || 64));
+const payloads = new SharedArray('payloads', () => JSON.parse(open(__ENV.PAYLOADS)));
 const mode = __ENV.WORKLOAD || 'mixed';
 const events = new Counter('events_committed');
 const rejected = new Counter('events_rejected');
@@ -28,6 +29,20 @@ export const options = {
   summaryTrendStats: ['avg', 'med', 'p(95)', 'p(99)', 'max'],
   systemTags: ['status', 'method', 'name', 'scenario', 'error_code'],
 };
+
+// Mirrors timestamp and timerange in profiles.py.
+function timestamp(frames) {
+  const [numerator, denominator] = fixture.rate;
+  const total = frames * denominator;
+  return `${Math.floor(total / numerator)}:${Math.floor((total % numerator) * 1e9 / numerator)}`;
+}
+
+function timerange(index, overlap) {
+  let duration = fixture.durations[index % fixture.durations.length];
+  if (!overlap) duration = Math.min(duration, fixture.stride);
+  const start = index * fixture.stride;
+  return `[${timestamp(start)}_${timestamp(start + duration)})`;
+}
 
 function record(response) {
   responses.add(1, { status: String(response.status) });
@@ -57,7 +72,7 @@ export default function () {
   if (read) {
     const start = iteration % fixture.events_per_track;
     const query = mode === 'read-page' ? '?limit=100' :
-      `?limit=100&timerange=${encodeURIComponent(`[${start}:0_${start + 100}:0)`)}`;
+      `?limit=100&timerange=${encodeURIComponent(`[${timestamp(start * fixture.stride)}_${timestamp((start + 100) * fixture.stride)})`)}`;
     const r = http.get(root + query, { headers, tags: { name: mode === 'read-page' ? 'page' : 'range' }, timeout: '30s' });
     record(r);
     failures.add(r.status !== 200);
@@ -70,7 +85,10 @@ export default function () {
       fixture.events_per_track + iteration * batch + i;
     const id = (update ? track : __ENV.RUN_ID).slice(0, 24) +
       (update ? index : iteration * batch + i).toString(16).padStart(12, '0');
-    body.push({ id, timerange: `[${index}:0_${index + 1}:0)`, payload: { text: payload } });
+    // Updates take the next pool entry, so they differ from the seeded payload;
+    // baseline's pool has one entry, so its updates rewrite the same payload.
+    const payload = payloads[(index + (update ? 1 : 0)) % payloads.length];
+    body.push({ id, timerange: timerange(index, track !== fixture.restricted), payload });
   }
   const encoded = JSON.stringify(body);
   if (encoded.length > 1048576) throw new Error('Batch exceeds the 1 MiB body limit');

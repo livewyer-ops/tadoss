@@ -29,6 +29,11 @@ from psycopg import sql
 from psycopg.conninfo import make_conninfo
 from tadoss.adapters import postgres as store
 
+try:  # run as a script from scripts/
+    from qualification import profiles
+except ModuleNotFoundError:  # imported by the tests
+    from scripts.qualification import profiles
+
 ROOT = Path(__file__).resolve().parents[1]
 CASES = ("page", "range", "write-1", "write-100", "write-1000", "hot-100", "mixed")
 
@@ -170,21 +175,10 @@ def check(response, status=200):
     return response.json() if response.content else None
 
 
-def seed(client, tracks, events, payload_bytes):
+def seed(client, tracks, events, data):
     schema = str(uuid4())
     check(
-        client.put(
-            f"/schemas/{schema}",
-            json={
-                "id": schema,
-                "schema": {
-                    "type": "object",
-                    "properties": {"text": {"type": "string"}},
-                    "required": ["text"],
-                    "additionalProperties": False,
-                },
-            },
-        ),
+        client.put(f"/schemas/{schema}", json={"id": schema, "schema": data["schema"]}),
         201,
     )
     fixtures = []
@@ -198,6 +192,7 @@ def seed(client, tracks, events, payload_bytes):
                     "schema_id": schema,
                     "editable_events": True,
                     "timeline_reference": {"entity_id": "urn:tadoss:performance"},
+                    **profiles.track_fields(data),
                 },
             ),
             201,
@@ -205,21 +200,22 @@ def seed(client, tracks, events, payload_bytes):
         batch = [
             {
                 "id": str(uuid4()),
-                "timerange": f"[{index}:0_{index + 1}:0)",
-                "payload": {"text": "x" * payload_bytes},
+                "timerange": profiles.timerange(data, index),
+                "payload": data["payloads"][index % len(data["payloads"])],
             }
             for index in range(events)
         ]
         path = f"/tracks/{track}/events"
-        for offset in range(0, events, 1000):
-            result = check(client.post(path, json=batch[offset : offset + 1000]))
+        chunk = min(1000, max(1, 900_000 // (profiles.largest_payload(data) + 150)))
+        for offset in range(0, events, chunk):
+            result = check(client.post(path, json=batch[offset : offset + chunk]))
             if not result["all_successful"]:
                 raise RuntimeError("Fixture events were rejected")
         fixtures.append((path, batch))
     return fixtures
 
 
-async def exercise(client, fixtures, case, concurrency, duration, pid):
+async def exercise(client, fixtures, case, concurrency, duration, pid, span=None):
     latencies = []
     statuses = Counter()
     transport_errors = []
@@ -240,7 +236,8 @@ async def exercise(client, fixtures, case, concurrency, duration, pid):
         nonlocal rejected_events
         path, batch = fixtures[0 if case.startswith("hot") else index % len(fixtures)]
         size = int(case.rsplit("-", 1)[1]) if "-" in case else 1
-        body = json.dumps(batch[:size]).encode()
+        # Compact, like httpx and k6, so the 1 MiB check in arguments() holds.
+        body = json.dumps(batch[:size], separators=(",", ":")).encode()
         cursor = None
         request_number = 0
         while time.perf_counter() < deadline:
@@ -258,7 +255,7 @@ async def exercise(client, fixtures, case, concurrency, duration, pid):
                 else:
                     params = {"limit": "100"}
                     if case == "range":
-                        params["timerange"] = "[10:0_30:0)"
+                        params["timerange"] = span
                     elif cursor:
                         params["page"] = cursor
                     response = await client.get(path, params=params)
@@ -313,11 +310,19 @@ def arguments():
     parser.add_argument("--warmup", type=float, default=1)
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--concurrency", type=int, nargs="+", default=[1, 10, 50, 100])
-    parser.add_argument("--cases", nargs="+", choices=CASES, default=list(CASES))
+    parser.add_argument(
+        "--cases",
+        nargs="+",
+        choices=CASES,
+        help="Default: every case whose batch fits 1 MiB for the profile",
+    )
     parser.add_argument("--tracks", type=int, default=8)
     parser.add_argument("--events", type=int, default=1000)
     parser.add_argument("--pool-size", type=int, default=10)
-    parser.add_argument("--payload-bytes", type=int, default=256)
+    parser.add_argument("--profile", choices=profiles.PROFILES, default="baseline")
+    parser.add_argument(
+        "--payload-bytes", type=int, help="Text bytes per event; baseline only"
+    )
     parser.add_argument("--worker", action="store_true")
     parser.add_argument(
         "--allow-overload",
@@ -327,6 +332,10 @@ def arguments():
     parser.add_argument("--loop", choices=["asyncio", "uvloop"], default="asyncio")
     parser.add_argument("--http", choices=["h11", "httptools"], default="h11")
     args = parser.parse_args()
+    if args.payload_bytes is not None and args.profile != "baseline":
+        parser.error("--payload-bytes applies only to the baseline profile")
+    if args.payload_bytes is None and args.profile == "baseline":
+        args.payload_bytes = 256
     if any(
         not math.isfinite(value) or value <= 0
         for value in [
@@ -336,14 +345,25 @@ def arguments():
             args.tracks,
             args.events,
             args.pool_size,
-            args.payload_bytes,
+            *([] if args.payload_bytes is None else [args.payload_bytes]),
             *args.concurrency,
         ]
     ):
         parser.error("durations, sizes and concurrency must be positive and finite")
+    largest = profiles.largest_payload(
+        profiles.dataset(args.profile, args.payload_bytes)
+    )
+
+    def size(case):
+        return int(case.rsplit("-", 1)[1]) if "-" in case else 0
+
+    if args.cases is None:
+        args.cases = [c for c in CASES if size(c) * (largest + 150) <= 1_048_576]
     for case in args.cases:
-        if "-" in case and args.events < int(case.rsplit("-", 1)[1]):
+        if args.events < size(case):
             parser.error(f"{case} requires enough fixture events for its batch size")
+        if size(case) * (largest + 150) > 1_048_576:
+            parser.error(f"{case} exceeds the 1 MiB request limit for this profile")
     return args
 
 
@@ -377,7 +397,10 @@ def main():
         "format": 1,
         "success": False,
         "runtime_sha256": digest.hexdigest(),
-        "harness_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+        "harness_sha256": hashlib.sha256(
+            Path(__file__).read_bytes()
+            + (ROOT / "scripts/qualification/profiles.py").read_bytes()
+        ).hexdigest(),
         "source_revision": subprocess.check_output(
             ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
         ).strip(),
@@ -445,7 +468,9 @@ def main():
             cold_started = time.perf_counter()
             check(client.get("/service"))
             report["cold_oauth_ms"] = (time.perf_counter() - cold_started) * 1000
-            fixtures = seed(client, args.tracks, args.events, args.payload_bytes)
+            data = profiles.dataset(args.profile, args.payload_bytes)
+            fixtures = seed(client, args.tracks, args.events, data)
+            span = profiles.span(data, 10, 30)
             if args.worker:
                 check(
                     client.post(
@@ -483,7 +508,13 @@ def main():
                     for case in args.cases:
                         for concurrency in args.concurrency:
                             await exercise(
-                                load, fixtures, case, concurrency, args.warmup, api.pid
+                                load,
+                                fixtures,
+                                case,
+                                concurrency,
+                                args.warmup,
+                                api.pid,
+                                span,
                             )
                             for repeat in range(args.repeats):
                                 result = await exercise(
@@ -493,6 +524,7 @@ def main():
                                     concurrency,
                                     args.duration,
                                     api.pid,
+                                    span,
                                 )
                                 result["repeat"] = repeat + 1
                                 report["results"].append(result)
