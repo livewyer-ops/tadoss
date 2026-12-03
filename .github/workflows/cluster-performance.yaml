@@ -21,10 +21,12 @@ on:
       workload:
         description: Workload for the fixed replica and HPA comparison
         type: choice
+        default: mixed
         options: [mixed, read-page, read-range, insert, update, hot, no-overlap]
       batch:
         description: Events per write request
         type: choice
+        default: '1'
         options: ['1', '100', '1000']
       events:
         description: Seeded events per track (use a fresh disposable target)
@@ -33,6 +35,7 @@ on:
       profile:
         description: Test data profile (annotation and vector need batches of up to 100)
         type: choice
+        default: baseline
         options: [baseline, transcript, annotation, vector]
       payload_bytes:
         description: Baseline text payload bytes (complete batches must fit 1 MiB)
@@ -69,6 +72,10 @@ jobs:
           QUAL_PAYLOAD: ${{ inputs.payload_bytes }}
         shell: bash
         run: |
+          if [ "$QUAL_BATCH" = 1000 ] && [[ "$QUAL_PROFILE" =~ ^(annotation|vector)$ ]]; then
+            echo "::error::The $QUAL_PROFILE profile needs a batch of 100 or less" >&2
+            exit 1
+          fi
           umask 077
           mkdir -p .local
           printf '%s' "$QUAL_KUBECONFIG" | base64 -d > .local/qualification.kubeconfig
