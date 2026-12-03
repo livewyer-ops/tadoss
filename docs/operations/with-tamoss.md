@@ -80,7 +80,12 @@ Use the issuer for the TAMOSS profile from the [table above](#by-tamoss-profile)
 
 ## Share the identity provider
 
-TADOSS accepts any OAuth2 issuer that signs asymmetric JWTs, so TAMOSS's Authentik can authenticate both services. TADOSS fetches the JWKS over HTTPS and verifies the certificate against its image's system CA store, and `spec.auth.oauth2` has no CA field. Serve Authentik's hostname with a publicly trusted certificate, such as one from `tls.mode: public`; the self-signed default of every TAMOSS profile fails verification. TAMOSS creates its own Authentik clients from blueprints; TADOSS does not, so its client is added separately:
+TADOSS accepts any OAuth2 issuer that signs asymmetric JWTs, so TAMOSS's Authentik can authenticate both services. TADOSS fetches the JWKS over HTTPS only, and must trust the certificate of the host in the JWKS URI. There are two routes:
+
+- **Public hostname:** use Authentik's public JWKS URL with a publicly trusted certificate, such as one from `tls.mode: public`. TADOSS verifies it against its image's system CA store. The hostname must resolve to Authentik from TADOSS pods; on Kind, `*.localtest.me` resolves to 127.0.0.1 inside pods, so this route does not work there.
+- **In-cluster Service:** use `https://authentik-server.auth.svc.cluster.local/application/o/<application-slug>/jwks/`, with Authentik serving a certificate for that name from a cert-manager CA. Put the CA bundle in a ConfigMap in the TADOSS namespace and select it with `spec.auth.oauth2.caConfigMap`; see [authentication](authentication.md). Authentik's built-in certificate is self-signed with a subject alternative name of `*`, which does not match the Service name, so TAMOSS's Authentik must be given such a certificate before this route works.
+
+The self-signed default certificates of every TAMOSS profile fail verification on either route. TAMOSS creates its own Authentik clients from blueprints; TADOSS does not, so its client is added separately:
 
 1. In the shared Authentik, create an OAuth2 provider and application for TADOSS with the `tads-api/read`, `tads-api/write`, `tads-api/delete`, and `tads-api/admin` scopes.
 2. Create the client-credentials Secret in the TADOSS instance namespace.
@@ -109,7 +114,7 @@ spec:
 
 The default policy blocks worker ingress and leaves the API open to any pod on port 8000. The `api.ingress` rule above narrows the API to TAMOSS's Traefik, whose namespace and pod labels match the TAMOSS platform release. Add the monitoring namespace on port 8000 if Prometheus scrapes the API.
 
-With network policy enabled, TADOSS's default API egress permits HTTPS on port 443 to any destination, which reaches Authentik through its public hostname. A JWKS endpoint on another port needs an explicit egress rule; see [network policy](operations.md#network-policy). TADOSS needs no route to TAMOSS, because it never resolves TAMOSS references.
+With network policy enabled, TADOSS's default API egress permits HTTPS on port 443 to any destination, which reaches Authentik through its public hostname. The in-cluster Service route needs an explicit egress rule for Authentik's HTTPS pod port, 9443, because policies match the pod port rather than Service port 443; see [network policy](operations.md#network-policy). TADOSS needs no route to TAMOSS, because it never resolves TAMOSS references.
 
 ## Link TADOSS data to TAMOSS Sources
 
