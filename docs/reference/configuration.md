@@ -8,7 +8,7 @@
 | --- | --- |
 | `profile` | `local-kind`, `single-server`, or `multi-server` |
 | `publicEndpoint.baseDomain` | Derives `api.<instance>.<namespace>.<domain>` |
-| `api`, `worker` | Image, replicaCount, resources, env/envFrom, scheduling, pod/container security, volumes, probes and disruption budget |
+| `api`, `worker` | Image, replicaCount, resources, env/envFrom, scheduling, pod/container security, volumes, probes and disruption budget. The volume names `database-ca` and `oauth2-ca`, and the mount paths `/etc/tadoss/database-ca` and `/etc/tadoss/oauth2-ca`, are reserved for the operator |
 | `api.autoscaling` | Native HPA metrics/behaviour, min/max replicas; enabled autoscaling excludes `api.replicaCount` |
 | `monitoring` | Optional PodMonitors, alert rules, discovery labels and worker metrics namespace selector; inherits installation defaults |
 | `backends.db.providedBy` | `cnpg` or `external`; immutable after creation |
@@ -88,7 +88,7 @@ JWT verification requires `exp`, `sub`, `iss` and `aud`; the nonempty `sub` is t
 | `auth.tokenSecret` | Generated `<instance>-api-token`; key `token` |
 | `auth.basicSecret` | Unset; keys `username` and `password` when supplied |
 | `auth.oauth2.algorithms` | `RS256` |
-| `auth.oauth2.caConfigMap` | Optional same-namespace ConfigMap key holding the PEM CA bundle for the JWKS endpoint; mounted on the API only, at `/etc/tadoss/oauth2-ca/ca.pem` |
+| `auth.oauth2.caConfigMap` | Optional same-namespace ConfigMap key holding the PEM CA bundle for the JWKS endpoint; mounted on the API only, at `/etc/tadoss/oauth2-ca/ca.pem`. Requires `name` and `key`; `optional` is not supported, and the instance waits until the key holds PEM certificates |
 | `ingress.host` | Derived from base domain if available; otherwise no Ingress |
 | `ingress.className` | Installation default; otherwise omitted to use the Kubernetes default |
 | `ingress.tlsSecretName` | `<instance>-api-tls` when a cluster issuer is configured |
@@ -122,7 +122,7 @@ With `backends.db.providedBy: external`, the schema Job connects with the URI in
 
 ## Database TLS and worker limits
 
-Managed clients mount `<instance>-db-ca` key `ca.crt` and set `TADOSS_DATABASE_SSL_ROOT_CERT=/etc/tadoss/database-ca/ca.pem`. API, worker and schema Job all use certificate and hostname verification. For an external database, supply `external.caConfigMap` with the CA key; without it, TLS follows the URI supplied by its owner.
+Managed clients mount `<instance>-db-ca` key `ca.crt` and set `TADOSS_DATABASE_SSL_ROOT_CERT=/etc/tadoss/database-ca/ca.pem`. API, worker and schema Job all use certificate and hostname verification. For an external database, supply `external.caConfigMap` with the CA ConfigMap's name and key; `optional` is not supported, and the instance waits until the key holds PEM certificates; without it, TLS follows the URI supplied by its owner.
 
 | Setting | Default / behavior |
 | --- | --- |
