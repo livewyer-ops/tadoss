@@ -236,7 +236,8 @@ async def exercise(client, fixtures, case, concurrency, duration, pid, span=None
         nonlocal rejected_events
         path, batch = fixtures[0 if case.startswith("hot") else index % len(fixtures)]
         size = int(case.rsplit("-", 1)[1]) if "-" in case else 1
-        body = json.dumps(batch[:size]).encode()
+        # Compact, like httpx and k6, so the 1 MiB check in arguments() holds.
+        body = json.dumps(batch[:size], separators=(",", ":")).encode()
         cursor = None
         request_number = 0
         while time.perf_counter() < deadline:
