@@ -128,7 +128,7 @@ def payload(profile, rng, payload_bytes):
         steps = [rng.uniform(0.15, 0.6) for _ in text.split()]
         scale = min(1.0, limit / sum(steps))
         words, clock = [], 0.0
-        for word, step in zip(text.split(), steps):
+        for word, step in zip(text.split(), steps, strict=True):
             start, clock = clock, clock + step * scale
             words.append(
                 {"start": round(start, 3), "end": round(clock, 3), "word": word}
