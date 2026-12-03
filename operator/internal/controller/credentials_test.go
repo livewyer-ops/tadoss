@@ -161,6 +161,26 @@ func TestOAuth2CAGatesAndRollsWorkloads(t *testing.T) {
 	}
 }
 
+func TestExternalDatabaseCARequiresPEMCertificates(t *testing.T) {
+	ctx, scheme := context.Background(), testScheme(t)
+	cr := instance()
+	cr.Spec.Backends.DB.ProvidedBy = tadossv1.ProviderExternal
+	cr.Spec.Backends.DB.External.CAConfigMap = &corev1.ConfigMapKeySelector{LocalObjectReference: corev1.LocalObjectReference{Name: "db-ca"}, Key: "root.pem"}
+	database := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "db", Namespace: cr.Namespace}}
+	ca := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "db-ca", Namespace: cr.Namespace}, Data: map[string]string{"root.pem": "not a certificate"}}
+	r := &TadossReconciler{Client: fake.NewClientBuilder().WithScheme(scheme).WithStatusSubresource(cr).WithObjects(cr, ca).Build(), Scheme: scheme}
+	if credentials, _, err := r.reconcileCredentials(ctx, cr, database); err != nil || credentials != nil {
+		t.Fatalf("a database CA key without PEM certificates must hold reconciliation: %v, %v", credentials != nil, err)
+	}
+	ca.Data["root.pem"] = testCertificatePEM(t)
+	if err := r.Update(ctx, ca); err != nil {
+		t.Fatal(err)
+	}
+	if credentials, _, err := r.reconcileCredentials(ctx, cr, database); err != nil || credentials == nil {
+		t.Fatalf("a valid database CA must pass: %v, %v", credentials != nil, err)
+	}
+}
+
 func TestPEMCertificates(t *testing.T) {
 	cert := testCertificatePEM(t)
 	key := string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: []byte("key")}))

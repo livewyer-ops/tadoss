@@ -97,9 +97,9 @@ func (r *TadossReconciler) reconcileCredentials(ctx context.Context, t *tadossv1
 			result, err := r.pending(ctx, t, "DatabaseCAMissing", "Database CA ConfigMap is unavailable")
 			return nil, result, err
 		}
-		if config.Data[ca.Key] == "" {
-			operatorstatus.SetConditionBool(&t.Status.Conditions, t.Generation, "DatabaseReady", false, "DatabaseCAInvalid", "Database CA key is empty")
-			result, err := r.pending(ctx, t, "DatabaseCAInvalid", "Database CA key is empty")
+		if !pemCertificates(config.Data[ca.Key]) {
+			operatorstatus.SetConditionBool(&t.Status.Conditions, t.Generation, "DatabaseReady", false, "DatabaseCAInvalid", "Database CA key must hold PEM certificates")
+			result, err := r.pending(ctx, t, "DatabaseCAInvalid", "Database CA key must hold PEM certificates")
 			return nil, result, err
 		}
 		databaseReferences = append(databaseReferences, config)
@@ -174,7 +174,7 @@ func (r *TadossReconciler) tokenSecret(ctx context.Context, t *tadossv1.Tadoss, 
 }
 
 // pemCertificates reports whether data is a non-empty bundle of parseable PEM
-// certificates, which is what the API's ssl.create_default_context(cafile=...) loads.
+// certificates, which is what the API loads as an OAuth2 or database root CA.
 func pemCertificates(data string) bool {
 	rest, found := []byte(data), false
 	for {
