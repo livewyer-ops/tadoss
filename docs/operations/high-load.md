@@ -111,11 +111,11 @@ Workloads are `read-page`, `read-range`, `insert`, `update`, `mixed`, `hot` and 
 | Profile | Payload schema | Payloads | Event timing |
 | --- | --- | --- | --- |
 | `baseline` (default) | One required `text` string | `x` repeated `--payload-bytes` times (64 by default) | One second each, contiguous |
-| `transcript` | The TADS specification's example transcription schema | Random words, 50 to 300 characters | 2 to 4 seconds on a 4-second stride at a 25 fps `edit_rate`; every tenth event lasts 6 seconds and overlaps the next |
+| `transcript` | The TADS specification's example transcription schema | Random words, about 50 to 300 characters | 2 to 4 seconds on a 4-second stride at a 25 fps `edit_rate`; every tenth event lasts 6 seconds and overlaps the next |
 | `annotation` | Speaker, caption text, confidence, language and word timings, with a pattern, an enum and nested objects | About 1 KB | As `transcript` |
 | `vector` | A 768-number embedding | About 8 KB of random numbers | One second each, contiguous |
 
-`baseline` measures the cheapest possible write. Its repeated characters compress almost entirely once a payload passes about 2 KB, so it understates storage, WAL and replication volume; use the other profiles for those. Payloads come from a fixed, repeatable pool of 256 per profile, so the same profile always seeds the same data. The overlap-restricted track never receives overlapping events. `annotation` and `vector` batches of 1,000 exceed 1 MiB, so use batches of up to 100 with those profiles.
+`baseline` measures the cheapest possible write. Its repeated characters compress almost entirely once a payload passes about 2 KB, so it understates storage, WAL and replication volume; use the other profiles for those. Payloads come from a fixed, repeatable pool (256 per realistic profile; `baseline` uses its single payload), so the same profile always seeds the same data. The overlap-restricted track never receives overlapping events. `annotation` and `vector` batches of 1,000 exceed 1 MiB, so use batches of up to 100 with those profiles.
 
 Create separate disposable datasets that fit within and exceed database memory. Increase `--events`, `--tracks` and payload size, then compare `database-seeded.json`'s actual database size with DB memory limits. Record whether caches were cold or warm. Use a fresh fixture path and target for each comparison so accumulated inserts do not skew later runs.
 

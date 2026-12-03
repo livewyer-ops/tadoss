@@ -32,6 +32,7 @@ on:
         type: string
       profile:
         description: Test data profile (annotation and vector need batches of up to 100)
+        default: baseline
         type: choice
         options: [baseline, transcript, annotation, vector]
       payload_bytes:
