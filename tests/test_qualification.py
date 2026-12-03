@@ -7,7 +7,14 @@ from jsonschema import Draft202012Validator
 
 from scripts.platform_preflight import foreign_releases
 from scripts.qualification import profiles
-from scripts.qualify import DISPOSABLE, Cluster, event, redact, reset_fixture
+from scripts.qualify import (
+    DISPOSABLE,
+    Cluster,
+    event,
+    main,
+    redact,
+    reset_fixture,
+)
 
 
 def test_shared_releases_are_reused_only_when_omitted():
@@ -116,3 +123,12 @@ def test_matrix_never_resets_a_database_with_unrecognised_tracks():
     with pytest.raises(ValueError, match="exclusive ownership"):
         reset_fixture(cluster, None, {"tracks": ["owned"], "restricted": "restricted"})
     assert len(statements) == 1 and statements[0].startswith("SELECT")
+
+
+@pytest.mark.parametrize("flag", [["--profile", "vector"], ["--payload-bytes", "64"]])
+def test_payload_flags_are_rejected_outside_seed(flag, monkeypatch, capsys):
+    target = ["--kubeconfig", "k", "--namespace", "n", "--prometheus-url", "p"]
+    monkeypatch.setattr("sys.argv", ["qualify.py", "matrix", *target, *flag])
+    with pytest.raises(SystemExit):
+        main()
+    assert "apply only to seed" in capsys.readouterr().err

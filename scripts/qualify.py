@@ -905,11 +905,10 @@ def main():
     parser.add_argument(
         "--profile",
         choices=profiles.PROFILES,
-        default="baseline",
-        help="Payload schema, payloads and event timing; see high-load.md",
+        help="seed only: payload schema, payloads and event timing (default baseline)",
     )
     parser.add_argument(
-        "--payload-bytes", type=int, help="Text bytes per event; baseline only"
+        "--payload-bytes", type=int, help="seed only: text bytes per baseline event"
     )
     parser.add_argument("--webhook-url")
     parser.add_argument("--batch", type=int, choices=[1, 100, 1000], default=100)
@@ -943,6 +942,9 @@ def main():
         default="api-delete",
     )
     args = parser.parse_args()
+    if args.command != "seed" and (args.profile or args.payload_bytes is not None):
+        parser.error("--profile and --payload-bytes apply only to seed")
+    args.profile = args.profile or "baseline"
     if args.payload_bytes is not None and args.profile != "baseline":
         parser.error("--payload-bytes applies only to the baseline profile")
     if args.payload_bytes is None:

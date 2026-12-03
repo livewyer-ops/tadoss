@@ -85,7 +85,8 @@ export default function () {
       fixture.events_per_track + iteration * batch + i;
     const id = (update ? track : __ENV.RUN_ID).slice(0, 24) +
       (update ? index : iteration * batch + i).toString(16).padStart(12, '0');
-    // Updates take the next pool entry, so they differ from the seeded payload.
+    // Updates take the next pool entry, so they differ from the seeded payload;
+    // baseline's pool has one entry, so its updates rewrite the same payload.
     const payload = payloads[(index + (update ? 1 : 0)) % payloads.length];
     body.push({ id, timerange: timerange(index, track !== fixture.restricted), payload });
   }

@@ -115,7 +115,7 @@ Workloads are `read-page`, `read-range`, `insert`, `update`, `mixed`, `hot` and 
 | `annotation` | Speaker, caption text, confidence, language and word timings, with a pattern, an enum and nested objects | About 1 KB | As `transcript` |
 | `vector` | A 768-number embedding | About 8 KB of random numbers | One second each, contiguous |
 
-`baseline` measures the cheapest possible write. Its repeated characters compress almost entirely once a payload passes about 2 KB, so it understates storage, WAL and replication volume; use the other profiles for those. Payloads come from a fixed, repeatable pool of 256 per profile, so the same profile always seeds the same data. The overlap-restricted track never receives overlapping events. A `vector` batch of 1,000 exceeds 1 MiB, so use batches of up to 100 with it.
+`baseline` measures the cheapest possible write. Its repeated characters compress almost entirely once a payload passes about 2 KB, so it understates storage, WAL and replication volume; use the other profiles for those. Payloads come from a fixed, repeatable pool of 256 per profile, so the same profile always seeds the same data. The overlap-restricted track never receives overlapping events. `annotation` and `vector` batches of 1,000 exceed 1 MiB, so use batches of up to 100 with those profiles.
 
 Create separate disposable datasets that fit within and exceed database memory. Increase `--events`, `--tracks` and payload size, then compare `database-seeded.json`'s actual database size with DB memory limits. Record whether caches were cold or warm. Use a fresh fixture path and target for each comparison so accumulated inserts do not skew later runs.
 

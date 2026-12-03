@@ -309,7 +309,12 @@ def arguments():
     parser.add_argument("--warmup", type=float, default=1)
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--concurrency", type=int, nargs="+", default=[1, 10, 50, 100])
-    parser.add_argument("--cases", nargs="+", choices=CASES, default=list(CASES))
+    parser.add_argument(
+        "--cases",
+        nargs="+",
+        choices=CASES,
+        help="Default: every case whose batch fits 1 MiB for the profile",
+    )
     parser.add_argument("--tracks", type=int, default=8)
     parser.add_argument("--events", type=int, default=1000)
     parser.add_argument("--pool-size", type=int, default=10)
@@ -328,7 +333,7 @@ def arguments():
     args = parser.parse_args()
     if args.payload_bytes is not None and args.profile != "baseline":
         parser.error("--payload-bytes applies only to the baseline profile")
-    if args.payload_bytes is None:
+    if args.payload_bytes is None and args.profile == "baseline":
         args.payload_bytes = 256
     if any(
         not math.isfinite(value) or value <= 0
@@ -339,7 +344,7 @@ def arguments():
             args.tracks,
             args.events,
             args.pool_size,
-            args.payload_bytes,
+            *([] if args.payload_bytes is None else [args.payload_bytes]),
             *args.concurrency,
         ]
     ):
@@ -347,11 +352,16 @@ def arguments():
     largest = profiles.largest_payload(
         profiles.dataset(args.profile, args.payload_bytes)
     )
+
+    def size(case):
+        return int(case.rsplit("-", 1)[1]) if "-" in case else 0
+
+    if args.cases is None:
+        args.cases = [c for c in CASES if size(c) * (largest + 150) <= 1_048_576]
     for case in args.cases:
-        size = int(case.rsplit("-", 1)[1]) if "-" in case else 0
-        if args.events < size:
+        if args.events < size(case):
             parser.error(f"{case} requires enough fixture events for its batch size")
-        if size * (largest + 150) > 1_048_576:
+        if size(case) * (largest + 150) > 1_048_576:
             parser.error(f"{case} exceeds the 1 MiB request limit for this profile")
     return args
 
