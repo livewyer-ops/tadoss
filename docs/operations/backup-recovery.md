@@ -48,7 +48,7 @@ restore:
 
 Apply, wait for CNPG recovery and the schema Job, then check API and worker readiness. Verify known schemas, tracks, payloads and event ranges through the API. Test writes and deferred deletion on disposable restored records. Record backup identity, target time, recovered records and elapsed recovery time. Only then switch clients or ingress to the recovered instance. Bootstrap/restore settings cannot be changed on an existing database.
 
-Recovery restores webhook subscriptions and outstanding jobs too. Keep the restored worker at zero replicas and restrict outbound traffic until you have reviewed subscriptions and jobs; otherwise notifications may be delivered again. Configure `worker.replicaCount: 0` before first apply for this review.
+Recovery restores webhook subscriptions and outstanding jobs too. Keep the restored worker at zero replicas and restrict outbound traffic until you have reviewed subscriptions and jobs; otherwise notifications may be delivered again. Configure `worker.replicaCount: 0` before first apply for this review. Backups and WAL archives contain webhook API keys in plaintext, so protect the object store as you would the receivers' credentials; see [webhook keys](authentication.md#rotation-and-verification).
 
 For external PostgreSQL, create a new URI Secret for the recovered database. Set `backends.db.external.caConfigMap` to a ConfigMap containing the CA and its key; the runtime forces certificate and hostname verification. Test a wrong CA or hostname before accepting the installation.
 
