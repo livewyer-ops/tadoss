@@ -103,6 +103,20 @@ func (r *TadossReconciler) reconcileCredentials(ctx context.Context, t *tadossv1
 		databaseReferences = append(databaseReferences, config)
 		credentialReferences = append(credentialReferences, config)
 	}
+	if ca := t.Spec.Auth.OAuth2.CAConfigMap; ca != nil {
+		config := &corev1.ConfigMap{}
+		if err := r.Get(ctx, client.ObjectKey{Namespace: t.Namespace, Name: ca.Name}, config); err != nil {
+			operatorstatus.SetConditionBool(&t.Status.Conditions, t.Generation, "APIReady", false, "OAuth2CAMissing", "OAuth2 CA ConfigMap is unavailable")
+			result, err := r.pending(ctx, t, "OAuth2CAMissing", "OAuth2 CA ConfigMap is unavailable")
+			return nil, result, err
+		}
+		if config.Data[ca.Key] == "" {
+			operatorstatus.SetConditionBool(&t.Status.Conditions, t.Generation, "APIReady", false, "OAuth2CAInvalid", "OAuth2 CA key is empty")
+			result, err := r.pending(ctx, t, "OAuth2CAInvalid", "OAuth2 CA key is empty")
+			return nil, result, err
+		}
+		credentialReferences = append(credentialReferences, config)
+	}
 	return &credentials{
 		database:           database,
 		token:              token,

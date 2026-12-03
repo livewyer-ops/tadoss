@@ -4686,6 +4686,31 @@ spec:
                       audience:
                         minLength: 1
                         type: string
+                      caConfigMap:
+                        description: |-
+                          CAConfigMap selects the PEM CA bundle that verifies the JWKS endpoint's
+                          certificate, replacing the image's system CA store. Mounted on the API only.
+                        properties:
+                          key:
+                            description: The key to select.
+                            type: string
+                          name:
+                            default: ""
+                            description: |-
+                              Name of the referent.
+                              This field is effectively required, but due to backwards compatibility is
+                              allowed to be empty. Instances of this type with an empty value here are
+                              almost certainly wrong.
+                              More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+                            type: string
+                          optional:
+                            description: Specify whether the ConfigMap or its key
+                              must be defined
+                            type: boolean
+                        required:
+                        - key
+                        type: object
+                        x-kubernetes-map-type: atomic
                       clientCredentialsSecret:
                         description: ClientCredentialsSecret is read by access tooling,
                           never mounted into API or worker pods.

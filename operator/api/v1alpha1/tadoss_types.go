@@ -199,6 +199,10 @@ type OAuth2Spec struct {
 	// +kubebuilder:validation:MinLength=1
 	// +kubebuilder:validation:Pattern=`^https://`
 	JWKSURI string `json:"jwksURI,omitempty"`
+	// CAConfigMap selects the PEM CA bundle that verifies the JWKS endpoint's
+	// certificate, replacing the image's system CA store. Mounted on the API only.
+	// +optional
+	CAConfigMap *corev1.ConfigMapKeySelector `json:"caConfigMap,omitempty"`
 	// +kubebuilder:validation:MinItems=1
 	// +kubebuilder:validation:items:Enum=RS256;RS384;RS512;ES256;ES384;ES512;PS256;PS384;PS512;EdDSA
 	Algorithms  []string `json:"algorithms,omitempty"`

@@ -3,6 +3,7 @@ package controller
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 
 	cnpgv1 "github.com/cloudnative-pg/cloudnative-pg/api/v1"
@@ -240,7 +241,7 @@ func TestDevelopmentModeCannotBeEnabledThroughWorkloadEnv(t *testing.T) {
 func TestUnconfiguredFeaturesCannotBeEnabledThroughWorkloadEnv(t *testing.T) {
 	cr := instance()
 	cr.Spec.Backends.DB.ProvidedBy = tadossv1.ProviderExternal
-	switches := []string{"TADOSS_BASIC_AUTH_PASSWORD", "TADOSS_OAUTH2_ISSUER", "TADOSS_DATABASE_SSL_ROOT_CERT"}
+	switches := []string{"TADOSS_BASIC_AUTH_PASSWORD", "TADOSS_OAUTH2_ISSUER", "TADOSS_OAUTH2_SSL_ROOT_CERT", "TADOSS_DATABASE_SSL_ROOT_CERT"}
 	cr.Spec.API.Env = map[string]string{}
 	for _, name := range switches {
 		cr.Spec.API.Env[name] = "user"
@@ -257,6 +258,40 @@ func TestUnconfiguredFeaturesCannotBeEnabledThroughWorkloadEnv(t *testing.T) {
 			// An explicit blank entry also takes precedence over envFrom.
 			if len(got[key]) != 1 || got[key][0] != "" {
 				t.Fatalf("%s must be pinned blank exactly once, got %q", key, got[key])
+			}
+		}
+	}
+}
+
+func TestOAuth2CAIsMountedOnlyForTheAPI(t *testing.T) {
+	cr := instance()
+	cr.Spec.Auth.OAuth2 = tadossv1.OAuth2Spec{Issuer: "https://issuer.example", Audience: "tadoss", JWKSURI: "https://authentik-server.auth.svc/jwks/", CAConfigMap: &corev1.ConfigMapKeySelector{LocalObjectReference: corev1.LocalObjectReference{Name: "oauth-ca"}, Key: "ca.crt"}}
+	set := workloads(cr, "db", "token", "revision")
+	api := set.Deployment.Spec.Template
+	mounted := false
+	for _, volume := range api.Spec.Volumes {
+		mounted = mounted || volume.Name == "oauth2-ca" && volume.ConfigMap != nil && volume.ConfigMap.Name == "oauth-ca" && volume.ConfigMap.Items[0].Key == "ca.crt" && volume.ConfigMap.Items[0].Path == "ca.pem"
+	}
+	env := map[string]string{}
+	for _, value := range api.Spec.Containers[0].Env {
+		env[value.Name] = value.Value
+	}
+	paths := map[string]bool{}
+	for _, mount := range api.Spec.Containers[0].VolumeMounts {
+		paths[mount.Name+":"+mount.MountPath] = mount.ReadOnly
+	}
+	if !mounted || !paths["oauth2-ca:/etc/tadoss/oauth2-ca"] || env["TADOSS_OAUTH2_SSL_ROOT_CERT"] != "/etc/tadoss/oauth2-ca/ca.pem" {
+		t.Fatalf("API must mount the OAuth2 CA read-only and point the runtime at it: volumes %v, mounts %v", api.Spec.Volumes, paths)
+	}
+	for _, template := range []corev1.PodTemplateSpec{set.Worker.Spec.Template, schemaJob(cr, "db", "revision").Spec.Template} {
+		for _, volume := range template.Spec.Volumes {
+			if volume.Name == "oauth2-ca" {
+				t.Fatalf("%s must not mount the OAuth2 CA", template.Spec.Containers[0].Name)
+			}
+		}
+		for _, value := range template.Spec.Containers[0].Env {
+			if strings.HasPrefix(value.Name, "TADOSS_OAUTH2_") {
+				t.Fatalf("%s received %s", template.Spec.Containers[0].Name, value.Name)
 			}
 		}
 	}

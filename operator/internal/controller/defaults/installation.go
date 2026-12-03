@@ -87,6 +87,9 @@ func Resolve(t *tadossv1.Tadoss, installation Installation) error {
 	if t.Spec.Auth.TokenEnabled != nil && !*t.Spec.Auth.TokenEnabled && oauth.Issuer == "" && t.Spec.Auth.BasicSecret == "" {
 		return fmt.Errorf("disabling query tokens requires Basic or OAuth2 authentication")
 	}
+	if oauth.CAConfigMap != nil && oauth.Issuer == "" {
+		return fmt.Errorf("OAuth2 caConfigMap requires issuer, audience and jwksURI")
+	}
 	if oauth.Issuer != "" || oauth.Audience != "" || oauth.JWKSURI != "" {
 		if oauth.Issuer == "" || oauth.Audience == "" || oauth.JWKSURI == "" {
 			return fmt.Errorf("OAuth2 requires issuer, audience and jwksURI")

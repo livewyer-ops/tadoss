@@ -42,6 +42,7 @@ Multi-server managed databases default to required synchronous replication with 
 | `TADOSS_API_TOKEN` | Query token authentication |
 | `TADOSS_BASIC_AUTH_USERNAME`, `TADOSS_BASIC_AUTH_PASSWORD` | Username defaults to `tadoss`; password enables Basic |
 | `TADOSS_OAUTH2_ISSUER`, `TADOSS_OAUTH2_AUDIENCE`, `TADOSS_OAUTH2_JWKS_URI` | All required to enable JWT bearer verification |
+| `TADOSS_OAUTH2_SSL_ROOT_CERT` | CA path for the JWKS endpoint's certificate; replaces the system CA store; requires OAuth2 |
 | `TADOSS_OAUTH2_ALGORITHMS` | `RS256`; comma-separated asymmetric algorithms only |
 | `TADOSS_OAUTH2_READ_SCOPE`, `_WRITE_SCOPE`, `_DELETE_SCOPE`, `_ADMIN_SCOPE` | `tads-api/read`, `tads-api/write`, `tads-api/delete`, `tads-api/admin` |
 | `TADOSS_HOST`, `TADOSS_PORT` | `127.0.0.1` / 8000; the host also binds the worker health port |
@@ -60,7 +61,7 @@ Multi-server managed databases default to required synchronous replication with 
 | `TADOSS_WEBHOOK_ALLOWED_HOSTS` | Empty; explicit comma-separated private destination exceptions |
 | `TADOSS_DEV` | false; true admits requests without credentials as an administrator, even when authentication is configured, and enables a local database default. For local development only; the operator always sets it to false, and `env` or `envFrom` cannot override it |
 
-Typed Kubernetes fields own their corresponding environment variables. When Basic authentication, OAuth2 or a database CA is not configured through its typed field, the operator sets `TADOSS_BASIC_AUTH_PASSWORD`, `TADOSS_OAUTH2_ISSUER` or `TADOSS_DATABASE_SSL_ROOT_CERT`, and its `_FILE` form, to blank, so `env` and `envFrom` cannot enable that feature. Secret and CA object revisions trigger workload rollouts. Configure the same worker settings on API and worker when changing queue behaviour. PostgreSQL JSONB cannot store NUL or lone surrogate characters; writes reject them with a client error, independently for each event in a batch.
+Typed Kubernetes fields own their corresponding environment variables. When Basic authentication, OAuth2 or a database CA is not configured through its typed field, the operator sets `TADOSS_BASIC_AUTH_PASSWORD`, `TADOSS_OAUTH2_ISSUER`, `TADOSS_OAUTH2_SSL_ROOT_CERT` or `TADOSS_DATABASE_SSL_ROOT_CERT`, and its `_FILE` form, to blank, so `env` and `envFrom` cannot enable that feature. Secret and CA object revisions trigger workload rollouts. Configure the same worker settings on API and worker when changing queue behaviour. PostgreSQL JSONB cannot store NUL or lone surrogate characters; writes reject them with a client error, independently for each event in a batch.
 
 The API bounds total in-flight requests before authentication and body buffering. Health and readiness probes and authenticated metrics scraping bypass this HTTP limit. Within that bound, it admits up to `TADOSS_POOL_MAX_SIZE` database requests per process. Further requests wait asynchronously and receive HTTP 503 with `Retry-After` if database admission times out. Authentication and input parsing precede database admission. Admitted synchronous work finishes its transaction before releasing capacity, including when the request is cancelled. Size database pools across all API and worker replicas against PostgreSQL's connection limit, reserving connections for probes, migration and administration. Increasing HTTP capacity does not increase database capacity; it permits more queued requests and buffered bodies. Configure these settings through the existing API workload `env` fields.
 
@@ -87,6 +88,7 @@ JWT verification requires `exp`, `sub`, `iss` and `aud`; the nonempty `sub` is t
 | `auth.tokenSecret` | Generated `<instance>-api-token`; key `token` |
 | `auth.basicSecret` | Unset; keys `username` and `password` when supplied |
 | `auth.oauth2.algorithms` | `RS256` |
+| `auth.oauth2.caConfigMap` | Optional same-namespace ConfigMap key holding the PEM CA bundle for the JWKS endpoint; mounted on the API only, at `/etc/tadoss/oauth2-ca/ca.pem` |
 | `ingress.host` | Derived from base domain if available; otherwise no Ingress |
 | `ingress.className` | Installation default; otherwise omitted to use the Kubernetes default |
 | `ingress.tlsSecretName` | `<instance>-api-tls` when a cluster issuer is configured |

@@ -58,6 +58,7 @@ func TestResolveRejectsMalformedOAuthAndIngressClass(t *testing.T) {
 		{Issuer: "https://user:password@issuer.example", Audience: "tadoss", JWKSURI: "https://issuer.example/jwks"},
 		{Issuer: "https://issuer.example", Audience: "tadoss", JWKSURI: "http://issuer.example/jwks"},
 		{Algorithms: []string{"HS256"}},
+		{CAConfigMap: &corev1.ConfigMapKeySelector{LocalObjectReference: corev1.LocalObjectReference{Name: "oauth-ca"}, Key: "ca.crt"}},
 	} {
 		cr := &tadossv1.Tadoss{Spec: tadossv1.TadossSpec{Version: "0.1.0-rc1", Profile: "single-server", Auth: tadossv1.AuthSpec{OAuth2: oauth}}}
 		if Resolve(cr, Installation{}) == nil {

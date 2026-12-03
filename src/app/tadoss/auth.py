@@ -3,6 +3,7 @@
 import base64
 import binascii
 import hmac
+import ssl
 from dataclasses import dataclass
 from typing import Any, cast
 
@@ -25,8 +26,16 @@ class Authentication:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
         settings.require_auth()
+        # A configured CA replaces the system store, as for the database.
+        context = (
+            ssl.create_default_context(cafile=settings.oauth2_ssl_root_cert)
+            if settings.oauth2_ssl_root_cert
+            else None
+        )
         self.jwks = (
-            jwt.PyJWKClient(settings.oauth2_jwks_uri, timeout=5, lifespan=300)
+            jwt.PyJWKClient(
+                settings.oauth2_jwks_uri, timeout=5, lifespan=300, ssl_context=context
+            )
             if settings.oauth2_issuer
             else None
         )

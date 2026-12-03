@@ -107,6 +107,45 @@ func TestOptionalSecretLifecycleChangesWorkloadFingerprint(t *testing.T) {
 	}
 }
 
+func TestOAuth2CAGatesAndRollsWorkloads(t *testing.T) {
+	ctx, scheme := context.Background(), testScheme(t)
+	cr := instance()
+	cr.Spec.Backends.DB.ProvidedBy = tadossv1.ProviderExternal
+	cr.Spec.Auth.OAuth2 = tadossv1.OAuth2Spec{Issuer: "https://issuer.example", Audience: "tadoss", JWKSURI: "https://authentik-server.auth.svc/jwks/", CAConfigMap: &corev1.ConfigMapKeySelector{LocalObjectReference: corev1.LocalObjectReference{Name: "oauth-ca"}, Key: "ca.crt"}}
+	database := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "db", Namespace: cr.Namespace}}
+	r := &TadossReconciler{Client: fake.NewClientBuilder().WithScheme(scheme).WithStatusSubresource(cr).WithObjects(cr, database).WithIndex(&tadossv1.Tadoss{}, tadossReferenceIndex, tadossReferenceIndexValue).Build(), Scheme: scheme}
+	credentials := func() *credentials {
+		t.Helper()
+		result, _, err := r.reconcileCredentials(ctx, cr, database)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+	if credentials() != nil {
+		t.Fatal("a missing OAuth2 CA ConfigMap must hold reconciliation")
+	}
+	ca := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "oauth-ca", Namespace: cr.Namespace}, Data: map[string]string{"other": "x"}}
+	if err := r.Create(ctx, ca); err != nil {
+		t.Fatal(err)
+	}
+	if credentials() != nil {
+		t.Fatal("an OAuth2 CA ConfigMap without the selected key must hold reconciliation")
+	}
+	ca.Data["ca.crt"] = "first"
+	if err := r.Update(ctx, ca); err != nil {
+		t.Fatal(err)
+	}
+	first := referenceFingerprint(credentials().workloadReferences...)
+	ca.Data["ca.crt"] = "rotated"
+	if err := r.Update(ctx, ca); err != nil {
+		t.Fatal(err)
+	}
+	if referenceFingerprint(credentials().workloadReferences...) == first {
+		t.Fatal("rotating the OAuth2 CA must roll the workloads")
+	}
+}
+
 func TestRequiredSecretReferenceWinsOverOptionalReference(t *testing.T) {
 	for _, requiredSource := range []string{"envFrom", "volume", "auth"} {
 		t.Run(requiredSource, func(t *testing.T) {

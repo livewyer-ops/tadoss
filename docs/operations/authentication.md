@@ -30,6 +30,20 @@ Apply the instance and verify a bearer-authenticated API request. Then set `spec
 
 For an external issuer, create the referenced client-credentials Secret in the same namespace with UTF-8 keys `client_id`, `client_secret`, `token_endpoint` and `scopes` (space-separated). The credential task uses POST-body client authentication. This Secret is read by access tooling; the operator never mounts it into API or worker pods. TADOSS validates bearer JWTs without needing the client secret.
 
+The API verifies the JWKS endpoint's certificate against its image's system CA store. For an issuer whose certificate comes from a private or self-signed CA, such as an in-cluster Service certificate from a cert-manager CA issuer, put the PEM CA bundle in a ConfigMap in the instance namespace and select it:
+
+```yaml
+spec:
+  auth:
+    oauth2:
+      jwksURI: https://authentik-server.auth.svc/application/o/tadoss/jwks/
+      caConfigMap:
+        name: oauth2-ca
+        key: ca.crt
+```
+
+The bundle replaces the system store for JWKS requests, so include every CA the endpoint's certificate can chain to. The operator mounts it on the API only, holds the instance until the ConfigMap and key exist, and rolls the API and worker when the bundle changes. trust-manager can publish a cert-manager CA as such a ConfigMap.
+
 ## Use TADS Checker
 
 Load the live endpoint and credentials:
