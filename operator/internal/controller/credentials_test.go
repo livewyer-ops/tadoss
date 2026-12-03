@@ -2,7 +2,15 @@ package controller
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/pem"
+	"math/big"
 	"testing"
+	"time"
 
 	tadossv1 "github.com/livewyer-ops/tadoss/operator/api/v1alpha1"
 	corev1 "k8s.io/api/core/v1"
@@ -132,18 +140,64 @@ func TestOAuth2CAGatesAndRollsWorkloads(t *testing.T) {
 	if credentials() != nil {
 		t.Fatal("an OAuth2 CA ConfigMap without the selected key must hold reconciliation")
 	}
-	ca.Data["ca.crt"] = "first"
+	ca.Data["ca.crt"] = "not a certificate"
+	if err := r.Update(ctx, ca); err != nil {
+		t.Fatal(err)
+	}
+	if credentials() != nil {
+		t.Fatal("an OAuth2 CA key without PEM certificates must hold reconciliation")
+	}
+	ca.Data["ca.crt"] = testCertificatePEM(t)
 	if err := r.Update(ctx, ca); err != nil {
 		t.Fatal(err)
 	}
 	first := referenceFingerprint(credentials().workloadReferences...)
-	ca.Data["ca.crt"] = "rotated"
+	ca.Data["ca.crt"] = testCertificatePEM(t)
 	if err := r.Update(ctx, ca); err != nil {
 		t.Fatal(err)
 	}
 	if referenceFingerprint(credentials().workloadReferences...) == first {
 		t.Fatal("rotating the OAuth2 CA must roll the workloads")
 	}
+}
+
+func TestPEMCertificates(t *testing.T) {
+	cert := testCertificatePEM(t)
+	key := string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: []byte("key")}))
+	for name, test := range map[string]struct {
+		data string
+		want bool
+	}{
+		"certificate":       {cert, true},
+		"bundle":            {cert + cert, true},
+		"empty":             {"", false},
+		"not PEM":           {"not a certificate", false},
+		"private key":       {key, false},
+		"certificate + key": {cert + key, false},
+		"corrupt block":     {string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: []byte("junk")})), false},
+	} {
+		if got := pemCertificates(test.data); got != test.want {
+			t.Errorf("%s: pemCertificates = %v, want %v", name, got, test.want)
+		}
+	}
+}
+
+func testCertificatePEM(t *testing.T) string {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	serial, err := rand.Int(rand.Reader, big.NewInt(1<<62))
+	if err != nil {
+		t.Fatal(err)
+	}
+	template := &x509.Certificate{SerialNumber: serial, Subject: pkix.Name{CommonName: "test CA"}, NotBefore: time.Now(), NotAfter: time.Now().Add(time.Hour), IsCA: true, BasicConstraintsValid: true}
+	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}))
 }
 
 func TestRequiredSecretReferenceWinsOverOptionalReference(t *testing.T) {

@@ -4,8 +4,10 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
+	"encoding/pem"
 	"fmt"
 	"slices"
 
@@ -110,9 +112,9 @@ func (r *TadossReconciler) reconcileCredentials(ctx context.Context, t *tadossv1
 			result, err := r.pending(ctx, t, "OAuth2CAMissing", "OAuth2 CA ConfigMap is unavailable")
 			return nil, result, err
 		}
-		if config.Data[ca.Key] == "" {
-			operatorstatus.SetConditionBool(&t.Status.Conditions, t.Generation, "APIReady", false, "OAuth2CAInvalid", "OAuth2 CA key is empty")
-			result, err := r.pending(ctx, t, "OAuth2CAInvalid", "OAuth2 CA key is empty")
+		if !pemCertificates(config.Data[ca.Key]) {
+			operatorstatus.SetConditionBool(&t.Status.Conditions, t.Generation, "APIReady", false, "OAuth2CAInvalid", "OAuth2 CA key must hold PEM certificates")
+			result, err := r.pending(ctx, t, "OAuth2CAInvalid", "OAuth2 CA key must hold PEM certificates")
 			return nil, result, err
 		}
 		credentialReferences = append(credentialReferences, config)
@@ -169,6 +171,25 @@ func (r *TadossReconciler) tokenSecret(ctx context.Context, t *tadossv1.Tadoss, 
 		return nil, err
 	}
 	return secret, r.Create(ctx, secret)
+}
+
+// pemCertificates reports whether data is a non-empty bundle of parseable PEM
+// certificates, which is what the API's ssl.create_default_context(cafile=...) loads.
+func pemCertificates(data string) bool {
+	rest, found := []byte(data), false
+	for {
+		block, next := pem.Decode(rest)
+		if block == nil {
+			return found
+		}
+		if block.Type != "CERTIFICATE" {
+			return false
+		}
+		if _, err := x509.ParseCertificate(block.Bytes); err != nil {
+			return false
+		}
+		rest, found = next, true
+	}
 }
 
 func randomToken() ([]byte, error) {
