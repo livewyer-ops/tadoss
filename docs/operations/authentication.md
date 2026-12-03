@@ -38,13 +38,13 @@ spec:
     oauth2:
       issuer: https://auth.tadoss.example.com/application/o/tadoss/
       audience: tadoss-api
-      jwksURI: https://authentik-server.auth.svc/application/o/tadoss/jwks/
+      jwksURI: https://tadoss-authentik-server.tads.svc/application/o/tadoss/jwks/
       caConfigMap:
         name: oauth2-ca
         key: ca.crt
 ```
 
-The bundle replaces the system store for JWKS requests, so include every CA the endpoint's certificate can chain to. The operator mounts it on the API only, holds the instance until the selected key holds PEM certificates, and rolls the API and worker when the bundle changes. trust-manager can publish a cert-manager CA as such a ConfigMap.
+The bundled Authentik install serves its Service over HTTPS with Authentik's own self-signed certificate. Before using this form, issue a certificate for the Service DNS name from the private CA whose bundle you select in `caConfigMap`, for example with a cert-manager CA issuer. Mount the certificate's Secret under `/certs/<name>/` in the Authentik worker pod (`worker.volumes` and `worker.volumeMounts` in `deploy/authentik/helmfile.yaml.gotmpl`) so certificate discovery imports it as `<name>`, and select it as the default brand's web certificate. The bundle replaces the system store for JWKS requests, so include every CA the endpoint's certificate can chain to. The operator mounts it on the API only, holds the instance until the selected key holds PEM certificates, and rolls the TADOSS API and worker when the bundle changes. trust-manager can publish a cert-manager CA as such a ConfigMap.
 
 ## Use TADS Checker
 
