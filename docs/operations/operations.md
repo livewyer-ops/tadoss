@@ -33,7 +33,7 @@ The `tadoss.livewyer.io/v1alpha1` CRD is pre-release. Field names and behavior m
 
 ## Network policy
 
-When enabled, the default API ingress permits TCP 8000 from any source; worker ingress denies all, including metrics on 8001. Default egress permits DNS on TCP/UDP 53, PostgreSQL on TCP 5432 and HTTP(S) on TCP 80/443 to any destination. Custom database, JWKS or webhook ports require explicit rules. Enforcement depends on the cluster CNI.
+When enabled, the default API ingress permits TCP 8000 from any source; worker ingress denies all, including metrics on 8001. Default egress permits DNS on TCP/UDP 53, PostgreSQL on TCP 5432 and HTTP(S) on TCP 80/443 to any destination. Custom database, JWKS or webhook ports require explicit rules. Policies match the destination pod's port after Service translation, not the Service port: reaching a Service on port 443 that targets pod port 9443, such as Authentik's, needs a rule for 9443. Enforcement depends on the cluster CNI.
 
 Supplying a component's ingress or egress list replaces that component's defaults. Keep DNS and database access in an explicit egress list. This example scopes API ingress to Traefik and worker metrics to monitoring, and permits a worker webhook on port 9443 in `integrations`. Adapt namespace and pod labels to the actual installation:
 
