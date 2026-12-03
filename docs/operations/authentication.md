@@ -36,6 +36,8 @@ The API verifies the JWKS endpoint's certificate against its image's system CA s
 spec:
   auth:
     oauth2:
+      issuer: https://auth.tadoss.example.com/application/o/tadoss/
+      audience: tadoss-api
       jwksURI: https://authentik-server.auth.svc/application/o/tadoss/jwks/
       caConfigMap:
         name: oauth2-ca

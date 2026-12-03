@@ -122,7 +122,7 @@ With `backends.db.providedBy: external`, the schema Job connects with the URI in
 
 ## Database TLS and worker limits
 
-Managed clients mount `<instance>-db-ca` key `ca.crt` and set `TADOSS_DATABASE_SSL_ROOT_CERT=/etc/tadoss/database-ca/ca.pem`. API, worker and schema Job all use certificate and hostname verification. For an external database, supply `external.caConfigMap` with the CA ConfigMap's name and key; `optional` is not supported, and the instance waits until the key holds PEM certificates; without it, TLS follows the URI supplied by its owner.
+Managed clients mount `<instance>-db-ca` key `ca.crt` and set `TADOSS_DATABASE_SSL_ROOT_CERT=/etc/tadoss/database-ca/ca.pem`. API, worker and schema Job all use certificate and hostname verification. For an external database, supply `external.caConfigMap` with the CA ConfigMap's name and key; `optional` is not supported, and the instance waits until the key holds PEM certificates. Without `caConfigMap`, TLS follows the URI supplied by its owner.
 
 | Setting | Default / behavior |
 | --- | --- |

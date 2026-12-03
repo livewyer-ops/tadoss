@@ -33,7 +33,7 @@ class Authentication:
                 context = ssl.create_default_context(
                     cafile=settings.oauth2_ssl_root_cert
                 )
-            except (OSError, ssl.SSLError) as error:
+            except OSError as error:
                 raise ValueError("Invalid TADOSS_OAUTH2_SSL_ROOT_CERT") from error
         self.jwks = (
             jwt.PyJWKClient(
