@@ -123,10 +123,16 @@ def payload(profile, rng, payload_bytes):
         return {"text": sentence(rng, 50, 300)}
     if profile == "annotation":
         text = sentence(rng, 20, 200)
+        # Word timings fit the shortest speech event, so no caption outlasts its event.
+        limit = min(SPEECH_TIMING["durations"]) / SPEECH_TIMING["rate"][0]
+        steps = [rng.uniform(0.15, 0.6) for _ in text.split()]
+        scale = min(1.0, limit / sum(steps))
         words, clock = [], 0.0
-        for word in text.split():
-            start, clock = clock, round(clock + rng.uniform(0.15, 0.6), 3)
-            words.append({"start": start, "end": clock, "word": word})
+        for word, step in zip(text.split(), steps):
+            start, clock = clock, clock + step * scale
+            words.append(
+                {"start": round(start, 3), "end": round(clock, 3), "word": word}
+            )
         return {
             "speaker": {
                 "id": f"spk-{rng.randrange(1000):03d}",

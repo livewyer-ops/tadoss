@@ -396,7 +396,10 @@ def main():
         "format": 1,
         "success": False,
         "runtime_sha256": digest.hexdigest(),
-        "harness_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+        "harness_sha256": hashlib.sha256(
+            Path(__file__).read_bytes()
+            + (ROOT / "scripts/qualification/profiles.py").read_bytes()
+        ).hexdigest(),
         "source_revision": subprocess.check_output(
             ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
         ).strip(),

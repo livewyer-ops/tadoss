@@ -30,8 +30,12 @@ on:
         description: Seeded events per track (use a fresh disposable target)
         default: '1000'
         type: string
+      profile:
+        description: Test data profile (annotation and vector need batches of up to 100)
+        type: choice
+        options: [baseline, transcript, annotation, vector]
       payload_bytes:
-        description: Text payload bytes (complete batches must fit 1 MiB)
+        description: Baseline text payload bytes (complete batches must fit 1 MiB)
         default: '64'
         type: string
 permissions:
@@ -61,6 +65,7 @@ jobs:
           QUAL_WORKLOAD: ${{ inputs.workload }}
           QUAL_BATCH: ${{ inputs.batch }}
           QUAL_EVENTS: ${{ inputs.events }}
+          QUAL_PROFILE: ${{ inputs.profile }}
           QUAL_PAYLOAD: ${{ inputs.payload_bytes }}
         shell: bash
         run: |
@@ -74,7 +79,11 @@ jobs:
             trust=(--ca-file .local/qualification-ca.pem)
           fi
           target=(--kubeconfig .local/qualification.kubeconfig --namespace "$QUAL_NAMESPACE" --instance "$QUAL_INSTANCE" --prometheus-url "$QUAL_PROMETHEUS" --tier dedicated --fixture .local/qualification-ci.json)
-          uv run --project src --frozen python scripts/qualify.py seed "${target[@]}" "${trust[@]}" --events "$QUAL_EVENTS" --payload-bytes "$QUAL_PAYLOAD" --webhook-url fixture --output reports/qualification/seed
+          data=(--profile "$QUAL_PROFILE")
+          if [ "$QUAL_PROFILE" = baseline ]; then
+            data+=(--payload-bytes "$QUAL_PAYLOAD")
+          fi
+          uv run --project src --frozen python scripts/qualify.py seed "${target[@]}" "${trust[@]}" --events "$QUAL_EVENTS" "${data[@]}" --webhook-url fixture --output reports/qualification/seed
           uv run --project src --frozen python scripts/qualify.py matrix "${target[@]}" "${trust[@]}" --rate "$QUAL_RATE" --workload "$QUAL_WORKLOAD" --batch "$QUAL_BATCH" --output reports/qualification/matrix
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
