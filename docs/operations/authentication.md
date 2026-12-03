@@ -42,7 +42,7 @@ spec:
         key: ca.crt
 ```
 
-The bundle replaces the system store for JWKS requests, so include every CA the endpoint's certificate can chain to. The operator mounts it on the API only, holds the instance until the ConfigMap and key exist, and rolls the API and worker when the bundle changes. trust-manager can publish a cert-manager CA as such a ConfigMap.
+The bundle replaces the system store for JWKS requests, so include every CA the endpoint's certificate can chain to. The operator mounts it on the API only, holds the instance until the selected key holds PEM certificates, and rolls the API and worker when the bundle changes. trust-manager can publish a cert-manager CA as such a ConfigMap.
 
 ## Use TADS Checker
 

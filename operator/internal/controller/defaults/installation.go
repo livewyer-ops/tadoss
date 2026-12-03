@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"path"
 	"slices"
 	"strings"
 
@@ -121,8 +122,13 @@ func Resolve(t *tadossv1.Tadoss, installation Installation) error {
 			}
 		}
 		for _, mount := range workload.VolumeMounts {
-			if slices.Contains(reservedMountPaths, strings.TrimRight(mount.MountPath, "/")) {
-				return fmt.Errorf("mount path %q is reserved for the operator", mount.MountPath)
+			// Clean so "/etc/tadoss//oauth2-ca/." matches; a mount inside a
+			// read-only CA volume cannot create its mount point.
+			mountPath := path.Clean(mount.MountPath)
+			for _, reserved := range reservedMountPaths {
+				if mountPath == reserved || strings.HasPrefix(mountPath, reserved+"/") {
+					return fmt.Errorf("mount path %q is reserved for the operator", mount.MountPath)
+				}
 			}
 		}
 	}

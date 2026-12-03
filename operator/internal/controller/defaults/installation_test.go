@@ -58,6 +58,12 @@ func TestResolveRejectsUnusableCAReferences(t *testing.T) {
 		"mount on the OAuth2 CA path": func(cr *tadossv1.Tadoss) {
 			cr.Spec.API.VolumeMounts = []corev1.VolumeMount{{Name: "own", MountPath: "/etc/tadoss/oauth2-ca/"}}
 		},
+		"mount on an uncleaned database CA path": func(cr *tadossv1.Tadoss) {
+			cr.Spec.Worker.VolumeMounts = []corev1.VolumeMount{{Name: "own", MountPath: "/etc/tadoss//database-ca/."}}
+		},
+		"mount inside the OAuth2 CA path": func(cr *tadossv1.Tadoss) {
+			cr.Spec.API.VolumeMounts = []corev1.VolumeMount{{Name: "own", MountPath: "/etc/tadoss/oauth2-ca/extra"}}
+		},
 	} {
 		cr := &tadossv1.Tadoss{Spec: tadossv1.TadossSpec{Version: "0.1.0-rc1", Profile: "single-server", Auth: tadossv1.AuthSpec{OAuth2: oauth}}}
 		change(cr)

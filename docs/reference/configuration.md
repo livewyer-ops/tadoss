@@ -8,7 +8,7 @@
 | --- | --- |
 | `profile` | `local-kind`, `single-server`, or `multi-server` |
 | `publicEndpoint.baseDomain` | Derives `api.<instance>.<namespace>.<domain>` |
-| `api`, `worker` | Image, replicaCount, resources, env/envFrom, scheduling, pod/container security, volumes, probes and disruption budget. The volume names `database-ca` and `oauth2-ca`, and the mount paths `/etc/tadoss/database-ca` and `/etc/tadoss/oauth2-ca`, are reserved for the operator |
+| `api`, `worker` | Image, replicaCount, resources, env/envFrom, scheduling, pod/container security, volumes, probes and disruption budget. The volume names `database-ca` and `oauth2-ca`, and the mount paths `/etc/tadoss/database-ca` and `/etc/tadoss/oauth2-ca` and paths beneath them, are reserved for the operator |
 | `api.autoscaling` | Native HPA metrics/behaviour, min/max replicas; enabled autoscaling excludes `api.replicaCount` |
 | `monitoring` | Optional PodMonitors, alert rules, discovery labels and worker metrics namespace selector; inherits installation defaults |
 | `backends.db.providedBy` | `cnpg` or `external`; immutable after creation |
