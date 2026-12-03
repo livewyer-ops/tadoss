@@ -14,6 +14,18 @@ uv run --project src python scripts/support_bundle.py --kubeconfig /path/to/clus
 
 The bundle allowlists resource names and selected status/condition fields. It excludes Secrets, specs, annotations, logs and free-form error messages. Review it before sharing. Collect logs separately only when needed and remove credentials, URLs containing tokens and customer payloads.
 
+## Bearer tokens rejected
+
+When every bearer token returns 401, check the API log for `JWKS endpoint unavailable`. The API logs it when it cannot fetch signing keys, and fails closed. The record carries `exception_type`, and `http_status` for an HTTP error response, but no URL or token:
+
+| `exception_type` | Likely cause |
+| --- | --- |
+| `SSLCertVerificationError` | The JWKS certificate does not chain to a CA the API trusts, or does not match the URI's hostname |
+| `TimeoutError`, `ConnectionRefusedError` | Network policy egress, DNS or the endpoint itself; egress rules match the endpoint pod's port |
+| `HTTPError` with `http_status` | The JWKS URI path or the identity provider; for example 404 for a wrong application slug |
+
+During an outage each bearer request retries the fetch, so the warning repeats at the request rate. A 401 without this warning means the endpoint answered and the token itself failed verification: check its issuer, audience, expiry and signing key.
+
 ## Slow namespace deletion
 
 CNPG database pods have a long shutdown grace period. Kubernetes can defer namespace cleanup based on that period even when the pods finish sooner. For disposable environments, delete the instance and wait for its database pods to disappear before deleting the namespace. With `deletionPolicy: Retain`, the database remains until you explicitly remove it; do that only when its data is no longer needed.

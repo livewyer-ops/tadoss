@@ -3,7 +3,9 @@
 import base64
 import binascii
 import hmac
+import logging
 import ssl
+import urllib.error
 from dataclasses import dataclass
 from typing import Any, cast
 
@@ -13,6 +15,8 @@ from fastapi import Request
 from tadoss.domain.validation import APIError
 from tadoss.settings import Settings
 
+logger = logging.getLogger("tadoss.auth")
+
 
 @dataclass(frozen=True)
 class Identity:
@@ -20,6 +24,26 @@ class Identity:
     admin: bool = False
     scopes: frozenset[str] = frozenset()
     method: str = "none"
+
+
+def _log_jwks_unavailable(exc: jwt.PyJWKClientConnectionError) -> None:
+    # Logs the failure class only: no URL, message or token. During an outage
+    # each bearer request retries the fetch, so this matches access log volume.
+    cause = exc.__cause__
+    reason = getattr(cause, "reason", None)
+    if isinstance(cause, urllib.error.HTTPError) or cause is None:
+        failure: BaseException = cause or exc
+    elif isinstance(reason, BaseException):
+        failure = reason
+    else:
+        failure = cause
+    logger.warning(
+        "JWKS endpoint unavailable",
+        extra={
+            "exception_type": type(failure).__name__,
+            "http_status": getattr(cause, "code", None),
+        },
+    )
 
 
 class Authentication:
@@ -104,6 +128,8 @@ class Authentication:
                 ):
                     raise APIError(403, "Token does not permit this operation")
                 return identity
+            except jwt.PyJWKClientConnectionError as exc:
+                _log_jwks_unavailable(exc)
             except (jwt.PyJWTError, ValueError, TypeError, AttributeError):
                 pass
         if settings.dev and not authorization and not token:
