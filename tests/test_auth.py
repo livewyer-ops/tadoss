@@ -382,3 +382,56 @@ def test_unavailable_jwks_fails_closed_and_logs_the_cause(caplog, status):
     assert record.exc_info is None
     fields = " ".join(str(value) for value in vars(record).values())
     assert f"127.0.0.1:{port}" not in fields and token not in fields
+
+
+def test_jwks_connection_reset_mid_body_fails_closed_and_logs(caplog):
+    import socket
+    import struct
+    import threading
+
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    listener.listen()
+
+    def reset_after_headers():
+        connection, _ = listener.accept()
+        connection.recv(4096)
+        connection.sendall(b'HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n{"keys": [')
+        # Linger 0 makes close send RST, so the client's body read raises
+        # ConnectionResetError, which PyJWT does not wrap.
+        connection.setsockopt(
+            socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0)
+        )
+        connection.close()
+
+    thread = threading.Thread(target=reset_after_headers, daemon=True)
+    thread.start()
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    token = jwt.encode(
+        {"iss": "https://issuer.test", "aud": "tadoss", "sub": "alice"},
+        key,
+        algorithm="RS256",
+        headers={"kid": "k"},
+    )
+    auth = Authentication(
+        Settings(
+            dev=True,
+            oauth2_issuer="https://issuer.test",
+            oauth2_audience="tadoss",
+            oauth2_jwks_uri=f"http://127.0.0.1:{listener.getsockname()[1]}/keys",
+        )
+    )
+    try:
+        with (
+            caplog.at_level("WARNING", logger="tadoss.auth"),
+            pytest.raises(APIError) as error,
+        ):
+            auth.authenticate(request(f"Bearer {token}"))
+    finally:
+        thread.join(5)
+        listener.close()
+    assert error.value.status == 401
+    [record] = [r for r in caplog.records if r.name == "tadoss.auth"]
+    assert record.getMessage() == "JWKS endpoint unavailable"
+    assert record.exception_type == "ConnectionResetError"
+    assert record.http_status is None

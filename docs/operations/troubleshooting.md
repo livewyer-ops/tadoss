@@ -23,7 +23,7 @@ When every bearer token returns 401, check the API log for `JWKS endpoint unavai
 | `SSLCertVerificationError` | The JWKS certificate does not chain to a CA the API trusts, or does not match the URI's hostname; for a private CA, set `auth.oauth2.caConfigMap` (or `TADOSS_OAUTH2_SSL_ROOT_CERT` outside the operator) |
 | `TimeoutError`, `ConnectionRefusedError`, `gaierror` | Network policy egress, DNS (`gaierror`: the name does not resolve or DNS egress is blocked) or the endpoint itself; egress rules match the endpoint pod's port |
 | `HTTPError` with `http_status` | The JWKS URI path or the identity provider; for example 404 for a wrong application slug |
-| Other classes, such as `RemoteDisconnected` | The endpoint dropped the connection or broke the HTTP exchange |
+| Other classes, such as `RemoteDisconnected` or `ConnectionResetError` | The endpoint dropped the connection or broke the HTTP exchange |
 
 If the endpoint has never answered, the warning appears on the first bearer request. If it fails after a successful fetch, tokens signed with a cached key keep working for up to five minutes and the warning starts when the cache expires; a token whose key is not cached, for example after the identity provider rotates keys, retries the fetch and logs the warning straight away. Once the cache expires, each bearer request retries the fetch, and the warning repeats at the request rate. A 401 without this warning means the API did not need the endpoint or got an answer from it, but either the token was malformed or failed verification (check its issuer, audience, expiry and signing key) or the response was not a usable key set, such as an HTML page or a set with no signing keys.
 

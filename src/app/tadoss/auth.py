@@ -26,7 +26,7 @@ class Identity:
     method: str = "none"
 
 
-def _log_jwks_unavailable(exc: jwt.PyJWKClientConnectionError) -> None:
+def _log_jwks_unavailable(exc: jwt.PyJWKClientConnectionError | OSError) -> None:
     # Logs the failure class only: no URL, message or token. Once the cached key
     # set expires, each bearer request during an outage retries the fetch, so
     # this matches access log volume.
@@ -129,7 +129,9 @@ class Authentication:
                 ):
                     raise APIError(403, "Token does not permit this operation")
                 return identity
-            except jwt.PyJWKClientConnectionError as exc:
+            # OSError: PyJWT does not wrap a connection reset while reading the
+            # JWKS body, which would otherwise surface as a 500.
+            except (jwt.PyJWKClientConnectionError, OSError) as exc:
                 _log_jwks_unavailable(exc)
             except (jwt.PyJWTError, ValueError, TypeError, AttributeError):
                 pass
