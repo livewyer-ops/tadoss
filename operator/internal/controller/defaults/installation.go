@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"path"
 	"slices"
 	"strings"
 
@@ -59,6 +60,27 @@ func validProfile(value string) bool {
 	return false
 }
 
+// The CA volumes and mounts the operator adds to workload pods.
+var (
+	reservedVolumes    = []string{"database-ca", "oauth2-ca"}
+	reservedMountPaths = []string{"/etc/tadoss/database-ca", "/etc/tadoss/oauth2-ca"}
+)
+
+// validCASelector rejects a CA ConfigMap reference the operator cannot honour:
+// it needs a name and key, and always waits for the ConfigMap, so optional is unsupported.
+func validCASelector(owner string, ca *corev1.ConfigMapKeySelector) error {
+	if ca == nil {
+		return nil
+	}
+	if ca.Name == "" || ca.Key == "" {
+		return fmt.Errorf("%s caConfigMap requires name and key", owner)
+	}
+	if ca.Optional != nil && *ca.Optional {
+		return fmt.Errorf("%s caConfigMap cannot be optional", owner)
+	}
+	return nil
+}
+
 // Resolve fills a working copy without writing defaults back to the CR.
 func Resolve(t *tadossv1.Tadoss, installation Installation) error {
 	if installation.Error != "" {
@@ -86,6 +108,32 @@ func Resolve(t *tadossv1.Tadoss, installation Installation) error {
 	oauth := t.Spec.Auth.OAuth2
 	if t.Spec.Auth.TokenEnabled != nil && !*t.Spec.Auth.TokenEnabled && oauth.Issuer == "" && t.Spec.Auth.BasicSecret == "" {
 		return fmt.Errorf("disabling query tokens requires Basic or OAuth2 authentication")
+	}
+	if err := validCASelector("OAuth2", oauth.CAConfigMap); err != nil {
+		return err
+	}
+	if err := validCASelector("external database", t.Spec.Backends.DB.External.CAConfigMap); err != nil {
+		return err
+	}
+	for _, workload := range []tadossv1.WorkloadSpec{t.Spec.API.WorkloadSpec, t.Spec.Worker} {
+		for _, volume := range workload.Volumes {
+			if slices.Contains(reservedVolumes, volume.Name) {
+				return fmt.Errorf("volume name %q is reserved for the operator", volume.Name)
+			}
+		}
+		for _, mount := range workload.VolumeMounts {
+			// Clean so "/etc/tadoss//oauth2-ca/." matches; a mount inside a
+			// read-only CA volume cannot create its mount point.
+			mountPath := path.Clean(mount.MountPath)
+			for _, reserved := range reservedMountPaths {
+				if mountPath == reserved || strings.HasPrefix(mountPath, reserved+"/") {
+					return fmt.Errorf("mount path %q is reserved for the operator", mount.MountPath)
+				}
+			}
+		}
+	}
+	if oauth.CAConfigMap != nil && oauth.Issuer == "" {
+		return fmt.Errorf("OAuth2 caConfigMap requires issuer, audience and jwksURI")
 	}
 	if oauth.Issuer != "" || oauth.Audience != "" || oauth.JWKSURI != "" {
 		if oauth.Issuer == "" || oauth.Audience == "" || oauth.JWKSURI == "" {

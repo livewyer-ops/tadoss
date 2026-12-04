@@ -114,6 +114,7 @@ func (w workloadSet) objects() []client.Object {
 
 func workloads(t *tadossv1.Tadoss, databaseSecret, tokenSecret, checksum string) workloadSet {
 	template := pod(t, databaseSecret, tokenSecret)
+	oauth2CAVolume(&template, t.Spec.Auth.OAuth2.CAConfigMap)
 	if template.Annotations == nil {
 		template.Annotations = map[string]string{}
 	}

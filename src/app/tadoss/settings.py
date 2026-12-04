@@ -48,6 +48,7 @@ class Settings:
     oauth2_issuer: str = ""
     oauth2_audience: str = ""
     oauth2_jwks_uri: str = ""
+    oauth2_ssl_root_cert: str = ""
     oauth2_algorithms: str = "RS256"
     oauth2_read_scope: str = "tads-api/read"
     oauth2_write_scope: str = "tads-api/write"
@@ -161,6 +162,10 @@ class Settings:
                 )
         elif self.oauth2_audience or self.oauth2_jwks_uri:
             raise ValueError("Set TADOSS_OAUTH2_ISSUER")
+        elif self.oauth2_ssl_root_cert:
+            raise ValueError(
+                "TADOSS_OAUTH2_SSL_ROOT_CERT requires TADOSS_OAUTH2_ISSUER"
+            )
 
     def database_url(self) -> str:
         if self.database:

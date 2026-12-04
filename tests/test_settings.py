@@ -27,6 +27,17 @@ def test_invalid_configuration_names_setting(name, value):
         Settings.load()
 
 
+def test_oauth2_ca_requires_oauth2():
+    with pytest.raises(ValueError, match="TADOSS_OAUTH2_SSL_ROOT_CERT"):
+        Settings(oauth2_ssl_root_cert="/ca.pem").validate()
+    Settings(
+        oauth2_issuer="https://issuer.test",
+        oauth2_audience="tadoss",
+        oauth2_jwks_uri="https://issuer.test/jwks",
+        oauth2_ssl_root_cert="/ca.pem",
+    ).validate()
+
+
 def test_secret_file_and_external_ca(tmp_path):
     secret = tmp_path / "token"
     secret.write_text("secret\n")

@@ -4,8 +4,10 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
+	"encoding/pem"
 	"fmt"
 	"slices"
 
@@ -77,6 +79,9 @@ func (r *TadossReconciler) reconcileCredentials(ctx context.Context, t *tadossv1
 	if t.Spec.Backends.DB.ProvidedBy == tadossv1.ProviderManaged {
 		ca := &corev1.Secret{}
 		if err := r.Get(ctx, client.ObjectKey{Namespace: t.Namespace, Name: t.Name + suffixDBCA}, ca); err != nil {
+			if !apierrors.IsNotFound(err) {
+				return nil, ctrl.Result{}, err
+			}
 			operatorstatus.SetConditionBool(&t.Status.Conditions, t.Generation, "DatabaseReady", false, "DatabaseCAMissing", "Waiting for the managed database CA Secret")
 			result, err := r.pending(ctx, t, "DatabaseCAMissing", "Waiting for the managed database CA Secret")
 			return nil, result, err
@@ -91,16 +96,36 @@ func (r *TadossReconciler) reconcileCredentials(ctx context.Context, t *tadossv1
 	} else if ca := t.Spec.Backends.DB.External.CAConfigMap; ca != nil {
 		config := &corev1.ConfigMap{}
 		if err := r.Get(ctx, client.ObjectKey{Namespace: t.Namespace, Name: ca.Name}, config); err != nil {
+			if !apierrors.IsNotFound(err) {
+				return nil, ctrl.Result{}, err
+			}
 			operatorstatus.SetConditionBool(&t.Status.Conditions, t.Generation, "DatabaseReady", false, "DatabaseCAMissing", "Database CA ConfigMap is unavailable")
 			result, err := r.pending(ctx, t, "DatabaseCAMissing", "Database CA ConfigMap is unavailable")
 			return nil, result, err
 		}
-		if config.Data[ca.Key] == "" {
-			operatorstatus.SetConditionBool(&t.Status.Conditions, t.Generation, "DatabaseReady", false, "DatabaseCAInvalid", "Database CA key is empty")
-			result, err := r.pending(ctx, t, "DatabaseCAInvalid", "Database CA key is empty")
+		if !pemCertificates(config.Data[ca.Key]) {
+			operatorstatus.SetConditionBool(&t.Status.Conditions, t.Generation, "DatabaseReady", false, "DatabaseCAInvalid", "Database CA key must hold PEM certificates")
+			result, err := r.pending(ctx, t, "DatabaseCAInvalid", "Database CA key must hold PEM certificates")
 			return nil, result, err
 		}
 		databaseReferences = append(databaseReferences, config)
+		credentialReferences = append(credentialReferences, config)
+	}
+	if ca := t.Spec.Auth.OAuth2.CAConfigMap; ca != nil {
+		config := &corev1.ConfigMap{}
+		if err := r.Get(ctx, client.ObjectKey{Namespace: t.Namespace, Name: ca.Name}, config); err != nil {
+			if !apierrors.IsNotFound(err) {
+				return nil, ctrl.Result{}, err
+			}
+			operatorstatus.SetConditionBool(&t.Status.Conditions, t.Generation, "APIReady", false, "OAuth2CAMissing", "OAuth2 CA ConfigMap is unavailable")
+			result, err := r.pending(ctx, t, "OAuth2CAMissing", "OAuth2 CA ConfigMap is unavailable")
+			return nil, result, err
+		}
+		if !pemCertificates(config.Data[ca.Key]) {
+			operatorstatus.SetConditionBool(&t.Status.Conditions, t.Generation, "APIReady", false, "OAuth2CAInvalid", "OAuth2 CA key must hold PEM certificates")
+			result, err := r.pending(ctx, t, "OAuth2CAInvalid", "OAuth2 CA key must hold PEM certificates")
+			return nil, result, err
+		}
 		credentialReferences = append(credentialReferences, config)
 	}
 	return &credentials{
@@ -155,6 +180,25 @@ func (r *TadossReconciler) tokenSecret(ctx context.Context, t *tadossv1.Tadoss, 
 		return nil, err
 	}
 	return secret, r.Create(ctx, secret)
+}
+
+// pemCertificates reports whether data is a non-empty bundle of parseable PEM
+// certificates, which is what the API loads as an OAuth2 or database root CA.
+func pemCertificates(data string) bool {
+	rest, found := []byte(data), false
+	for {
+		block, next := pem.Decode(rest)
+		if block == nil {
+			return found
+		}
+		if block.Type != "CERTIFICATE" {
+			return false
+		}
+		if _, err := x509.ParseCertificate(block.Bytes); err != nil {
+			return false
+		}
+		rest, found = next, true
+	}
 }
 
 func randomToken() ([]byte, error) {

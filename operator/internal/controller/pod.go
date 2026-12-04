@@ -77,6 +77,13 @@ func pod(t *tadossv1.Tadoss, databaseSecret, tokenSecret string) corev1.PodTempl
 	if oauth.Issuer == "" {
 		container.Env = append(container.Env, blankEnv("TADOSS_OAUTH2_ISSUER")...)
 	}
+	// The API mounts the CA itself (see oauth2CAVolume); the worker and the
+	// schema Job drop every TADOSS_OAUTH2_ variable.
+	if oauth.CAConfigMap != nil {
+		container.Env = append(container.Env, corev1.EnvVar{Name: "TADOSS_OAUTH2_SSL_ROOT_CERT", Value: oauth2CAPath + "/ca.pem"})
+	} else {
+		container.Env = append(container.Env, blankEnv("TADOSS_OAUTH2_SSL_ROOT_CERT")...)
+	}
 	values := map[string]string{"TADOSS_OAUTH2_ISSUER": oauth.Issuer, "TADOSS_OAUTH2_AUDIENCE": oauth.Audience, "TADOSS_OAUTH2_JWKS_URI": oauth.JWKSURI, "TADOSS_OAUTH2_ALGORITHMS": strings.Join(oauth.Algorithms, ","), "TADOSS_OAUTH2_READ_SCOPE": oauth.ReadScope, "TADOSS_OAUTH2_WRITE_SCOPE": oauth.WriteScope, "TADOSS_OAUTH2_DELETE_SCOPE": oauth.DeleteScope, "TADOSS_OAUTH2_ADMIN_SCOPE": oauth.AdminScope}
 	for _, key := range sortedEnv(values) {
 		if values[key] != "" {
@@ -105,6 +112,18 @@ func pod(t *tadossv1.Tadoss, databaseSecret, tokenSecret string) corev1.PodTempl
 	applyWorkload(&template, t.Spec.API.WorkloadSpec)
 	return template
 
+}
+
+const oauth2CAPath = "/etc/tadoss/oauth2-ca"
+
+// oauth2CAVolume mounts the OAuth2 CA bundle into the API pod.
+func oauth2CAVolume(template *corev1.PodTemplateSpec, ca *corev1.ConfigMapKeySelector) {
+	if ca == nil {
+		return
+	}
+	template.Spec.Volumes = append(template.Spec.Volumes, corev1.Volume{Name: "oauth2-ca", VolumeSource: corev1.VolumeSource{ConfigMap: &corev1.ConfigMapVolumeSource{LocalObjectReference: ca.LocalObjectReference, Items: []corev1.KeyToPath{{Key: ca.Key, Path: "ca.pem"}}}}})
+	container := &template.Spec.Containers[0]
+	container.VolumeMounts = append(container.VolumeMounts, corev1.VolumeMount{Name: "oauth2-ca", MountPath: oauth2CAPath, ReadOnly: true})
 }
 
 // blankEnv reserves the variable that switches a feature on, and its _FILE

@@ -19,6 +19,9 @@ func tadossReferenceIndexValue(obj client.Object) []string {
 	if ca := t.Spec.Backends.DB.External.CAConfigMap; ca != nil {
 		names = append(names, ca.Name)
 	}
+	if ca := t.Spec.Auth.OAuth2.CAConfigMap; ca != nil {
+		names = append(names, ca.Name)
+	}
 	names = slices.DeleteFunc(names, func(name string) bool { return name == "" })
 	slices.Sort(names)
 	return slices.Compact(names)

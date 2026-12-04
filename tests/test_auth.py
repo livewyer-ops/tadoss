@@ -205,3 +205,119 @@ def test_signed_jwt_scope_formats_preserve_operation_permissions(
         with pytest.raises(APIError) as error:
             auth.authenticate(request("Bearer " + token, method=method))
         assert error.value.status == 403
+
+
+def _private_ca_jwks_server(tmp_path, key):
+    import ipaddress
+    import json
+    import ssl
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.x509.oid import NameOID
+
+    def certificate(subject, issuer, public_key, signer, *, ca):
+        now = datetime.now(UTC)
+        builder = (
+            x509.CertificateBuilder()
+            .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, subject)]))
+            .issuer_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, issuer)]))
+            .public_key(public_key)
+            .serial_number(x509.random_serial_number())
+            .not_valid_before(now - timedelta(minutes=1))
+            .not_valid_after(now + timedelta(hours=1))
+            .add_extension(
+                x509.BasicConstraints(ca=ca, path_length=None), critical=True
+            )
+        )
+        if not ca:
+            builder = builder.add_extension(
+                x509.SubjectAlternativeName(
+                    [x509.IPAddress(ipaddress.ip_address("127.0.0.1"))]
+                ),
+                critical=False,
+            )
+        return builder.sign(signer, hashes.SHA256())
+
+    ca_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    server_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    ca_cert = certificate("test CA", "test CA", ca_key.public_key(), ca_key, ca=True)
+    server_cert = certificate(
+        "127.0.0.1", "test CA", server_key.public_key(), ca_key, ca=False
+    )
+    ca_file, cert_file, key_file = (
+        tmp_path / "ca.pem",
+        tmp_path / "server.pem",
+        tmp_path / "server.key",
+    )
+    ca_file.write_bytes(ca_cert.public_bytes(serialization.Encoding.PEM))
+    cert_file.write_bytes(server_cert.public_bytes(serialization.Encoding.PEM))
+    key_file.write_bytes(
+        server_key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        )
+    )
+
+    class JWKS(BaseHTTPRequestHandler):
+        def do_GET(self):
+            document = json.loads(jwt.algorithms.RSAAlgorithm.to_jwk(key.public_key()))
+            document.update(kid="private-ca", use="sig", alg="RS256")
+            body = json.dumps({"keys": [document]}).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), JWKS)
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(cert_file, key_file)
+    server.socket = context.wrap_socket(server.socket, server_side=True)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server, ca_file
+
+
+@pytest.mark.parametrize("content", [None, "not a certificate"])
+def test_unloadable_oauth2_ca_names_the_setting(tmp_path, content):
+    ca_file = tmp_path / "ca.pem"
+    if content is not None:
+        ca_file.write_text(content)
+    settings = Settings(
+        oauth2_issuer="https://issuer.test",
+        oauth2_audience="tadoss",
+        oauth2_jwks_uri="https://issuer.test/jwks",
+        oauth2_ssl_root_cert=str(ca_file),
+    )
+    with pytest.raises(ValueError, match="Invalid TADOSS_OAUTH2_SSL_ROOT_CERT"):
+        Authentication(settings)
+
+
+def test_jwks_over_https_trusts_the_configured_private_ca(tmp_path):
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    server, ca_file = _private_ca_jwks_server(tmp_path, key)
+    oauth = {
+        "oauth2_issuer": "https://issuer.test",
+        "oauth2_audience": "tadoss",
+        "oauth2_jwks_uri": f"https://127.0.0.1:{server.server_port}/keys",
+    }
+    token = jwt.encode(
+        {"iss": "https://issuer.test", "aud": "tadoss", "sub": "alice"},
+        key,
+        algorithm="RS256",
+        headers={"kid": "private-ca"},
+    )
+    try:
+        trusted = Authentication(Settings(**oauth, oauth2_ssl_root_cert=str(ca_file)))
+        assert trusted.jwks.get_signing_key_from_jwt(token).key_id == "private-ca"
+        untrusted = Authentication(Settings(**oauth))
+        with pytest.raises(jwt.PyJWKClientConnectionError):
+            untrusted.jwks.get_signing_key_from_jwt(token)
+    finally:
+        server.shutdown()
+        server.server_close()
