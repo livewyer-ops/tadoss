@@ -402,6 +402,9 @@ def seed(cluster, api):
             "Fixture file already exists; choose a new path to avoid mixing datasets"
         )
     data = profiles.dataset(args.profile, args.payload_bytes)
+    if args.batch:
+        # Fail before writing anything when the run's batch cannot use this dataset.
+        check_batch(args, data | {"events_per_track": args.events})
     schema = str(uuid4())
     api.request(
         "PUT",
@@ -496,9 +499,7 @@ def webhook_stats(cluster, api, fixture):
     return response.json()
 
 
-def run(cluster, api, label):
-    args = cluster.args
-    fixture = check_fixture(cluster, api)
+def check_batch(args, fixture):
     if (
         args.batch > fixture["events_per_track"]
         or args.batch * (profiles.largest_payload(fixture) + 150) > 1_048_576
@@ -506,6 +507,12 @@ def run(cluster, api, label):
         raise ValueError(
             "Batch needs enough seeded events and must fit the 1 MiB request limit"
         )
+
+
+def run(cluster, api, label):
+    args = cluster.args
+    fixture = check_fixture(cluster, api)
+    check_batch(args, fixture)
     path = (args.output / label).resolve()
     path.mkdir(parents=True, exist_ok=False)
     cluster.snapshot(path / "before.json")
@@ -678,6 +685,7 @@ def matrix(cluster, api):
     args, cr = cluster.args, cluster.guard()
     original = copy.deepcopy(cr["spec"].get("api", {}))
     fixture = check_fixture(cluster, api)
+    check_batch(args, fixture)
     failed = False
     try:
         for replicas in [1, 2, 4, 8]:
@@ -911,7 +919,12 @@ def main():
         "--payload-bytes", type=int, help="seed only: text bytes per baseline event"
     )
     parser.add_argument("--webhook-url")
-    parser.add_argument("--batch", type=int, choices=[1, 100, 1000], default=100)
+    parser.add_argument(
+        "--batch",
+        type=int,
+        choices=[1, 100, 1000],
+        help="default 100; with seed, checks the planned batch fits the dataset",
+    )
     parser.add_argument("--rate", type=int, default=20)
     parser.add_argument("--duration", default="5m")
     parser.add_argument("--soak-duration", default="30m")
@@ -949,6 +962,8 @@ def main():
         parser.error("--payload-bytes applies only to the baseline profile")
     if args.payload_bytes is None:
         args.payload_bytes = 64
+    if args.batch is None and args.command != "seed":
+        args.batch = 100
     if (
         min(
             args.tracks,

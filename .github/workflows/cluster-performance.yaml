@@ -21,10 +21,12 @@ on:
       workload:
         description: Workload for the fixed replica and HPA comparison
         type: choice
+        default: mixed
         options: [mixed, read-page, read-range, insert, update, hot, no-overlap]
       batch:
         description: Events per write request
         type: choice
+        default: '1'
         options: ['1', '100', '1000']
       events:
         description: Seeded events per track (use a fresh disposable target)
@@ -34,6 +36,7 @@ on:
         description: Test data profile (annotation and vector need batches of up to 100)
         default: baseline
         type: choice
+        default: baseline
         options: [baseline, transcript, annotation, vector]
       payload_bytes:
         description: Baseline text payload bytes (complete batches must fit 1 MiB)
@@ -84,7 +87,7 @@ jobs:
           if [ "$QUAL_PROFILE" = baseline ]; then
             data+=(--payload-bytes "$QUAL_PAYLOAD")
           fi
-          uv run --project src --frozen python scripts/qualify.py seed "${target[@]}" "${trust[@]}" --events "$QUAL_EVENTS" "${data[@]}" --webhook-url fixture --output reports/qualification/seed
+          uv run --project src --frozen python scripts/qualify.py seed "${target[@]}" "${trust[@]}" --events "$QUAL_EVENTS" --batch "$QUAL_BATCH" "${data[@]}" --webhook-url fixture --output reports/qualification/seed
           uv run --project src --frozen python scripts/qualify.py matrix "${target[@]}" "${trust[@]}" --rate "$QUAL_RATE" --workload "$QUAL_WORKLOAD" --batch "$QUAL_BATCH" --output reports/qualification/matrix
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()

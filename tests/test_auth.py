@@ -323,7 +323,68 @@ def test_jwks_over_https_trusts_the_configured_private_ca(tmp_path):
         server.server_close()
 
 
-def test_jwks_connection_reset_mid_body_fails_closed():
+@pytest.mark.parametrize("status", [503, None])
+def test_unavailable_jwks_fails_closed_and_logs_the_cause(caplog, status):
+    import socket
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    class Unavailable(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_error(503)
+
+        def log_message(self, *_args):
+            pass
+
+    if status:
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Unavailable)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        port = server.server_port
+    else:
+        # Bound but not listening, so connections are refused and the port stays ours.
+        probe = socket.socket()
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    token = jwt.encode(
+        {"iss": "https://issuer.test", "aud": "tadoss", "sub": "alice"},
+        key,
+        algorithm="RS256",
+        headers={"kid": "k"},
+    )
+    auth = Authentication(
+        Settings(
+            dev=True,
+            oauth2_issuer="https://issuer.test",
+            oauth2_audience="tadoss",
+            oauth2_jwks_uri=f"http://127.0.0.1:{port}/keys",
+        )
+    )
+    try:
+        with (
+            caplog.at_level("WARNING", logger="tadoss.auth"),
+            pytest.raises(APIError) as error,
+        ):
+            auth.authenticate(request(f"Bearer {token}"))
+    finally:
+        if status:
+            server.shutdown()
+            server.server_close()
+        else:
+            probe.close()
+    assert error.value.status == 401
+    [record] = [r for r in caplog.records if r.name == "tadoss.auth"]
+    assert record.getMessage() == "JWKS endpoint unavailable"
+    assert record.exception_type == (
+        "HTTPError" if status else "ConnectionRefusedError"
+    )
+    assert record.http_status == status
+    assert record.exc_info is None
+    fields = " ".join(str(value) for value in vars(record).values())
+    assert f"127.0.0.1:{port}" not in fields and token not in fields
+
+
+def test_jwks_connection_reset_mid_body_fails_closed_and_logs(caplog):
     import socket
     import struct
     import threading
@@ -361,9 +422,16 @@ def test_jwks_connection_reset_mid_body_fails_closed():
         )
     )
     try:
-        with pytest.raises(APIError) as error:
+        with (
+            caplog.at_level("WARNING", logger="tadoss.auth"),
+            pytest.raises(APIError) as error,
+        ):
             auth.authenticate(request(f"Bearer {token}"))
     finally:
         thread.join(5)
         listener.close()
     assert error.value.status == 401
+    [record] = [r for r in caplog.records if r.name == "tadoss.auth"]
+    assert record.getMessage() == "JWKS endpoint unavailable"
+    assert record.exception_type == "ConnectionResetError"
+    assert record.http_status is None

@@ -3,7 +3,9 @@
 import base64
 import binascii
 import hmac
+import logging
 import ssl
+import urllib.error
 from dataclasses import dataclass
 from typing import Any, cast
 
@@ -13,6 +15,8 @@ from fastapi import Request
 from tadoss.domain.validation import APIError
 from tadoss.settings import Settings
 
+logger = logging.getLogger("tadoss.auth")
+
 
 @dataclass(frozen=True)
 class Identity:
@@ -20,6 +24,27 @@ class Identity:
     admin: bool = False
     scopes: frozenset[str] = frozenset()
     method: str = "none"
+
+
+def _log_jwks_unavailable(exc: jwt.PyJWKClientConnectionError | OSError) -> None:
+    # Logs the failure class only: no URL, message or token. Once the cached key
+    # set expires, each bearer request during an outage retries the fetch, so
+    # this matches access log volume.
+    cause = exc.__cause__
+    reason = getattr(cause, "reason", None)
+    if isinstance(cause, urllib.error.HTTPError) or cause is None:
+        failure: BaseException = cause or exc
+    elif isinstance(reason, BaseException):
+        failure = reason
+    else:
+        failure = cause
+    logger.warning(
+        "JWKS endpoint unavailable",
+        extra={
+            "exception_type": type(failure).__name__,
+            "http_status": getattr(cause, "code", None),
+        },
+    )
 
 
 class Authentication:
@@ -106,7 +131,9 @@ class Authentication:
                 return identity
             # OSError: PyJWT does not wrap a connection reset while reading the
             # JWKS body, which would otherwise surface as a 500.
-            except (jwt.PyJWTError, ValueError, TypeError, AttributeError, OSError):
+            except (jwt.PyJWKClientConnectionError, OSError) as exc:
+                _log_jwks_unavailable(exc)
+            except (jwt.PyJWTError, ValueError, TypeError, AttributeError):
                 pass
         if settings.dev and not authorization and not token:
             return Identity("development", True)

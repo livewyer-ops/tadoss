@@ -12,8 +12,10 @@ from scripts.qualify import (
     Cluster,
     event,
     main,
+    matrix,
     redact,
     reset_fixture,
+    seed,
 )
 
 
@@ -110,6 +112,44 @@ def test_vector_batches_respect_the_request_limit():
     data = profiles.dataset("vector")
     assert 100 * (profiles.largest_payload(data) + 150) <= 1_048_576
     assert 1000 * (profiles.largest_payload(data) + 150) > 1_048_576
+
+
+def test_matrix_rejects_an_oversized_batch_before_touching_the_target(monkeypatch):
+    data = profiles.dataset("vector") | {"events_per_track": 1000}
+    monkeypatch.setattr("scripts.qualify.check_fixture", lambda *_: data)
+
+    def touched(*_):
+        raise AssertionError("matrix patched the instance before checking the batch")
+
+    cluster = SimpleNamespace(
+        args=SimpleNamespace(batch=1000),
+        guard=lambda: {"spec": {}},
+        patch_instance=touched,
+    )
+    with pytest.raises(ValueError, match="1 MiB"):
+        matrix(cluster, None)
+
+
+@pytest.mark.parametrize(
+    ("profile", "payload_bytes", "events", "batch"),
+    [
+        ("vector", 64, 1000, 1000),
+        ("baseline", 1000, 1000, 1000),
+        ("baseline", 64, 50, 100),
+    ],
+)
+def test_seed_rejects_an_unusable_batch_before_writing(
+    profile, payload_bytes, events, batch, tmp_path
+):
+    args = SimpleNamespace(
+        fixture=tmp_path / "fixture.json",
+        profile=profile,
+        payload_bytes=payload_bytes,
+        events=events,
+        batch=batch,
+    )
+    with pytest.raises(ValueError, match="Batch needs"):
+        seed(SimpleNamespace(args=args), None)
 
 
 def test_matrix_never_resets_a_database_with_unrecognised_tracks():
