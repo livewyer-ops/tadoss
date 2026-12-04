@@ -42,6 +42,7 @@ dev = [
     "pyyaml>=6,<7",
     "pytest>=9,<10",
     "ruff>=0.12,<1",
+    "yamllint>=1.37,<2",
 ]
 
 [tool.setuptools]
