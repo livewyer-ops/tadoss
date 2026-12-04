@@ -104,7 +104,9 @@ class Authentication:
                 ):
                     raise APIError(403, "Token does not permit this operation")
                 return identity
-            except (jwt.PyJWTError, ValueError, TypeError, AttributeError):
+            # OSError: PyJWT does not wrap a connection reset while reading the
+            # JWKS body, which would otherwise surface as a 500.
+            except (jwt.PyJWTError, ValueError, TypeError, AttributeError, OSError):
                 pass
         if settings.dev and not authorization and not token:
             return Identity("development", True)
