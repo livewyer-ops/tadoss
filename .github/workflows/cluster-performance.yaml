@@ -36,7 +36,6 @@ on:
         description: Test data profile (annotation and vector need batches of up to 100)
         default: baseline
         type: choice
-        default: baseline
         options: [baseline, transcript, annotation, vector]
       payload_bytes:
         description: Baseline text payload bytes (complete batches must fit 1 MiB)
