@@ -6,6 +6,10 @@ tasks:
       - uv run --project src --frozen ruff format --config src/pyproject.toml --check src/app tests scripts operator/test/chainsaw/fixtures
       - cd src && uv run --frozen pyright
       - actionlint
+      # Duplicate keys only; Helm templates are not YAML until rendered.
+      - >-
+        git ls-files '*.yaml' '*.yml' | grep -v '/templates/'
+        | xargs uv run --project src --frozen yamllint -d '{rules: {key-duplicates: enable}}'
   fmt:
     desc: Format maintained Python and Go code
     cmds:
