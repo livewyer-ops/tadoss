@@ -341,9 +341,10 @@ def test_unavailable_jwks_fails_closed_and_logs_the_cause(caplog, status):
         threading.Thread(target=server.serve_forever, daemon=True).start()
         port = server.server_port
     else:
-        with socket.socket() as probe:
-            probe.bind(("127.0.0.1", 0))
-            port = probe.getsockname()[1]
+        # Bound but not listening, so connections are refused and the port stays ours.
+        probe = socket.socket()
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     token = jwt.encode(
         {"iss": "https://issuer.test", "aud": "tadoss", "sub": "alice"},
@@ -368,6 +369,9 @@ def test_unavailable_jwks_fails_closed_and_logs_the_cause(caplog, status):
     finally:
         if status:
             server.shutdown()
+            server.server_close()
+        else:
+            probe.close()
     assert error.value.status == 401
     [record] = [r for r in caplog.records if r.name == "tadoss.auth"]
     assert record.getMessage() == "JWKS endpoint unavailable"
@@ -375,4 +379,6 @@ def test_unavailable_jwks_fails_closed_and_logs_the_cause(caplog, status):
         "HTTPError" if status else "ConnectionRefusedError"
     )
     assert record.http_status == status
-    assert str(port) not in record.getMessage() and token not in record.getMessage()
+    assert record.exc_info is None
+    fields = " ".join(str(value) for value in vars(record).values())
+    assert f"127.0.0.1:{port}" not in fields and token not in fields

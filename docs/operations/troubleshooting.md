@@ -21,10 +21,11 @@ When every bearer token returns 401, check the API log for `JWKS endpoint unavai
 | `exception_type` | Likely cause |
 | --- | --- |
 | `SSLCertVerificationError` | The JWKS certificate does not chain to a CA the API trusts, or does not match the URI's hostname; for a private CA, set `auth.oauth2.caConfigMap` |
-| `TimeoutError`, `ConnectionRefusedError` | Network policy egress, DNS or the endpoint itself; egress rules match the endpoint pod's port |
+| `TimeoutError`, `ConnectionRefusedError`, `gaierror` | Network policy egress, DNS (`gaierror`: the name does not resolve or DNS egress is blocked) or the endpoint itself; egress rules match the endpoint pod's port |
 | `HTTPError` with `http_status` | The JWKS URI path or the identity provider; for example 404 for a wrong application slug |
+| Other classes, such as `RemoteDisconnected` | The endpoint dropped the connection or broke the HTTP exchange |
 
-During an outage each bearer request retries the fetch, so the warning repeats at the request rate. A 401 without this warning means the endpoint answered and the token itself failed verification: check its issuer, audience, expiry and signing key.
+The API caches signing keys for five minutes, so the warning starts once the cache expires; from then on each bearer request retries the fetch, and the warning repeats at the request rate. A 401 without this warning means the endpoint answered but either the token failed verification (check its issuer, audience, expiry and signing key) or the response was not a usable key set, such as an HTML page or a set with no signing keys.
 
 ## Slow namespace deletion
 
