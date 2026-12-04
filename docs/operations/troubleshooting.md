@@ -25,7 +25,7 @@ When every bearer token returns 401, check the API log for `JWKS endpoint unavai
 | `HTTPError` with `http_status` | The JWKS URI path or the identity provider; for example 404 for a wrong application slug |
 | Other classes, such as `RemoteDisconnected` | The endpoint dropped the connection or broke the HTTP exchange |
 
-The API caches signing keys for five minutes, so the warning starts once the cache expires; from then on each bearer request retries the fetch, and the warning repeats at the request rate. A 401 without this warning means the endpoint answered but either the token failed verification (check its issuer, audience, expiry and signing key) or the response was not a usable key set, such as an HTML page or a set with no signing keys.
+If the endpoint has never answered, the warning appears on the first bearer request. If it fails after a successful fetch, the API keeps using the cached keys for up to five minutes and the warning starts when they expire. From then on each bearer request retries the fetch, and the warning repeats at the request rate. A 401 without this warning means the API had a key set, cached or freshly fetched, but either the token failed verification (check its issuer, audience, expiry and signing key) or the response was not a usable key set, such as an HTML page or a set with no signing keys.
 
 ## Slow namespace deletion
 
