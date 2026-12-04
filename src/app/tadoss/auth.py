@@ -27,8 +27,9 @@ class Identity:
 
 
 def _log_jwks_unavailable(exc: jwt.PyJWKClientConnectionError) -> None:
-    # Logs the failure class only: no URL, message or token. During an outage
-    # each bearer request retries the fetch, so this matches access log volume.
+    # Logs the failure class only: no URL, message or token. Once the cached key
+    # set expires, each bearer request during an outage retries the fetch, so
+    # this matches access log volume.
     cause = exc.__cause__
     reason = getattr(cause, "reason", None)
     if isinstance(cause, urllib.error.HTTPError) or cause is None:
