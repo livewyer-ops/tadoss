@@ -1,0 +1,9 @@
+target-version = "py312"
+
+[lint]
+select = ["E", "F", "I", "B", "UP", "S", "RUF", "SIM", "TD", "PERF"]
+ignore = ["TD003"]
+
+[lint.per-file-ignores]
+"**/tests/**" = ["S101", "S105", "S106"]
+"**/operator/test/**" = ["S101"]
