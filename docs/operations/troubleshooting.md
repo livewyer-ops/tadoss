@@ -14,6 +14,19 @@ uv run --project src python scripts/support_bundle.py --kubeconfig /path/to/clus
 
 The bundle allowlists resource names and selected status/condition fields. It excludes Secrets, specs, annotations, logs and free-form error messages. Review it before sharing. Collect logs separately only when needed and remove credentials, URLs containing tokens and customer payloads.
 
+## Bearer tokens rejected
+
+When every bearer token returns 401, check the API log for `JWKS endpoint unavailable`. The API logs it when it cannot fetch signing keys, and fails closed. The record carries `exception_type`, and `http_status` for an HTTP error response, but no URL or token:
+
+| `exception_type` | Likely cause |
+| --- | --- |
+| `SSLCertVerificationError` | The JWKS certificate does not chain to a CA the API trusts, or does not match the URI's hostname; for a private CA, set `auth.oauth2.caConfigMap` (or `TADOSS_OAUTH2_SSL_ROOT_CERT` outside the operator) |
+| `TimeoutError`, `ConnectionRefusedError`, `gaierror` | Network policy egress, DNS (`gaierror`: the name does not resolve or DNS egress is blocked) or the endpoint itself; egress rules match the endpoint pod's port |
+| `HTTPError` with `http_status` | The JWKS URI path or the identity provider; for example 404 for a wrong application slug |
+| Other classes, such as `RemoteDisconnected` | The endpoint dropped the connection or broke the HTTP exchange |
+
+If the endpoint has never answered, the warning appears on the first bearer request. If it fails after a successful fetch, tokens signed with a cached key keep working for up to five minutes and the warning starts when the cache expires; a token whose key is not cached, for example after the identity provider rotates keys, retries the fetch and logs the warning straight away. Once the cache expires, each bearer request retries the fetch, and the warning repeats at the request rate. A 401 without this warning means the API did not need the endpoint or got an answer from it, but either the token was malformed or failed verification (check its issuer, audience, expiry and signing key) or the response was not a usable key set, such as an HTML page or a set with no signing keys.
+
 ## Slow namespace deletion
 
 CNPG database pods have a long shutdown grace period. Kubernetes can defer namespace cleanup based on that period even when the pods finish sooner. For disposable environments, delete the instance and wait for its database pods to disappear before deleting the namespace. With `deletionPolicy: Retain`, the database remains until you explicitly remove it; do that only when its data is no longer needed.
