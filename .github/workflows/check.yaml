@@ -59,12 +59,13 @@ jobs:
     timeout-minutes: 5
     outputs:
       kind: ${{ steps.filter.outputs.kind }}
+      operator: ${{ steps.filter.outputs.operator }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - id: filter
-        name: Skip Kind for documentation-only pull requests
+        name: Skip Kind for documentation-only pull requests; run the full suite for operator or deployment changes
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
@@ -74,14 +75,17 @@ jobs:
           else
             echo kind=false >> "$GITHUB_OUTPUT"
           fi
+          if [ -n "$BASE" ] && git diff --name-only "$BASE...$HEAD" | grep -vE '\.md$' | grep -qE '^(operator|deploy)/'; then
+            echo operator=true >> "$GITHUB_OUTPUT"
+          fi
   kind:
     needs: changes
     if: needs.changes.outputs.kind == 'true'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     env:
-      # Pull requests run smoke-tier Chainsaw tests; the ci/full-operator-e2e label, main and releases run the full suite.
-      SUITE: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci/full-operator-e2e') && 'smoke' || 'full' }}
+      # Pull requests run smoke-tier Chainsaw tests; operator or deployment changes, the ci/full-operator-e2e label, main and releases run the full suite.
+      SUITE: ${{ github.event_name == 'pull_request' && needs.changes.outputs.operator != 'true' && !contains(github.event.pull_request.labels.*.name, 'ci/full-operator-e2e') && 'smoke' || 'full' }}
     strategy:
       fail-fast: false
       matrix:
