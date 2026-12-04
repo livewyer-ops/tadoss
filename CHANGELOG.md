@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.0-rc5
+
+Upgrades from RC4 retain the `0001_baseline` database and existing data, with no database, platform or profile changes. The first reconcile by the new operator rolls the API and worker and re-runs the schema Job, because their pod templates gain pinned environment variables. Before upgrading, check each `Tadoss` resource against the stricter CA validation below: a resource that fails it stops reconciling until it is corrected.
+
+- Pin `TADOSS_DEV` to `false` on the API, worker and schema Job containers, so workload `env` and `envFrom` can no longer enable anonymous admin access. Basic auth, OAuth2 and database CA settings not configured through their typed fields are pinned blank. The runtime warns when development mode runs alongside configured authentication.
+- Add `auth.oauth2.caConfigMap` to trust a private CA for the JWKS endpoint. The instance waits with `OAuth2CAMissing` until the ConfigMap exists and `OAuth2CAInvalid` until its key holds PEM certificates, and the API and worker roll when it changes.
+- Wait with `DatabaseCAInvalid` instead of starting when the `backends.db.external.caConfigMap` key does not hold PEM certificates.
+- Reject a CA reference without a name or key or with `optional: true`, and a workload volume named `database-ca` or `oauth2-ca` or mounted at or beneath their `/etc/tadoss/...` paths.
+- Log `JWKS endpoint unavailable`, with the failure class and any HTTP status, when the API cannot fetch signing keys, and return 401 instead of 500 when the connection drops while the response is read.
+- Report `api_version` on `/service` from the release metadata.
+- Pin the SHA-256 of each released database migration, so editing a released migration fails the tests.
+
 ## 0.1.0-rc4
 
 Upgrades from RC3 retain the `0001_baseline` database and existing data, with no database, platform or profile changes. Clients see one change: deletion timeranges are now reported only when a deletion is complete. Clients that read `timerange` on `tracks/events_deleted` webhooks, or `timerange_to_delete` and `timerange_remaining` on Track Delete Requests, must handle them being absent.
