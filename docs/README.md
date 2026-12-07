@@ -50,5 +50,5 @@ then follow the matching install, configuration, and operations path.
 
 - [Contributing](../CONTRIBUTING.md) - public contribution workflow.
 - [Testing](development/testing.md) - local, operator, and deployed gates.
-- [Releases](development/releases.md) - release metadata and the operator
+- [Releases](development/releases.md) - cutting a candidate and a stable release, and following TADS
   catalogue.
